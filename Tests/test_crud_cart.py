@@ -1,15 +1,11 @@
 import pytest
 from fastapi import HTTPException
-from Tests.conftest import CreateOrderSetup
 from App.crud import CartRepository
 from App.models import OrderArt
 
 
 @pytest.mark.anyio
-async def test_add_to_cart(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_add_to_cart(db_session, articolo, user):
 
     payload_art = OrderArt(articolo_id=articolo.id, quantità=1)
 
@@ -24,9 +20,7 @@ async def test_add_to_cart(db_session):
 
 
 @pytest.mark.anyio
-async def test_add_to_cart_article_not_existing(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
+async def test_add_to_cart_article_not_existing(db_session, user):
 
     payload = OrderArt(articolo_id=1, quantità=1)
 
@@ -40,10 +34,7 @@ async def test_add_to_cart_article_not_existing(db_session):
 
 
 @pytest.mark.anyio
-async def test_add_to_cart_giacenza_non_disponibile(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_add_to_cart_giacenza_non_disponibile(db_session, articolo, user):
 
     payload = OrderArt(articolo_id=articolo.id, quantità=200)
 
@@ -60,10 +51,7 @@ async def test_add_to_cart_giacenza_non_disponibile(db_session):
 
 
 @pytest.mark.anyio
-async def test_view_cart(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_view_cart(db_session, articolo, user):
 
     payload = OrderArt(articolo_id=articolo.id, quantità=1)
 
@@ -77,9 +65,7 @@ async def test_view_cart(db_session):
 
 
 @pytest.mark.anyio
-async def test_view_cart_empty(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
+async def test_view_cart_empty(db_session, user):
 
     cart = await CartRepository.view_cart(current_user=user, db=db_session)
 
@@ -89,10 +75,7 @@ async def test_view_cart_empty(db_session):
 
 
 @pytest.mark.anyio
-async def test_remove_item_from_cart(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_remove_item_from_cart(db_session, articolo, user):
 
     payload = OrderArt(articolo_id=articolo.id, quantità=1)
 
@@ -107,9 +90,7 @@ async def test_remove_item_from_cart(db_session):
 
 
 @pytest.mark.anyio
-async def test_remove_item_from_cart_empty(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
+async def test_remove_item_from_cart_empty(db_session, user):
 
     with pytest.raises(HTTPException) as exc_info:
         await CartRepository.remove_item_from_cart(
@@ -121,11 +102,7 @@ async def test_remove_item_from_cart_empty(db_session):
 
 
 @pytest.mark.anyio
-async def test_remove_item_from_cart_articolo_not_in_cart(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_remove_item_from_cart_articolo_not_in_cart(db_session, articolo, user):
 
     payload = OrderArt(articolo_id=articolo.id, quantità=1)
 
@@ -141,10 +118,7 @@ async def test_remove_item_from_cart_articolo_not_in_cart(db_session):
 
 
 @pytest.mark.anyio
-async def test_remove_item_from_cart_quantity_maggiore_0(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_remove_item_from_cart_quantity_maggiore_0(db_session, articolo, user):
 
     payload = OrderArt(articolo_id=articolo.id, quantità=1)
 
@@ -160,10 +134,9 @@ async def test_remove_item_from_cart_quantity_maggiore_0(db_session):
 
 
 @pytest.mark.anyio
-async def test_remove_item_from_cart_remove_quantity_maggiore(db_session):
-
-    user = await CreateOrderSetup.create_user(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
+async def test_remove_item_from_cart_remove_quantity_maggiore(
+    db_session, user, articolo
+):
 
     payload = OrderArt(articolo_id=articolo.id, quantità=1)
 

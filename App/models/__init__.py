@@ -17,7 +17,6 @@ from .schemas import (
     ModificaGiacenzaArticolo,
     ModificaPrezzoArticolo,
     OrderArt,
-    OrderCreate,
     OrderResponse,
     ArticoliOrdinati,
     UserLogin,

@@ -81,14 +81,10 @@ class OrderArt(BaseModel):
     quantità: int = Field(gt=0)
 
 
-class OrderCreate(BaseModel):
-    articoli: list[OrderArt]
-
-
 class OrderResponse(BaseModel):
     id: int
     user_id: int
-    total: float
+    total: Decimal
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -98,6 +94,7 @@ class ArticoliOrdinati(BaseModel):
     order_id: int
     articolo_id: int
     quantità_ordinata: int
+    articolo_name: str
 
     model_config = ConfigDict(from_attributes=True)
 

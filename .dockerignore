@@ -5,3 +5,5 @@ README.md
 .VSCodeCounter/
 .ruff_cache/
 **__pycache__
+users_100.py
+articoli_100.py

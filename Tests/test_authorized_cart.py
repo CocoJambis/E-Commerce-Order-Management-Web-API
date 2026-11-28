@@ -2,20 +2,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from App.models import User, Cart, CartItem
-from Tests.conftest import CreateOrderSetup
 
 
 @pytest.mark.anyio
-async def test_add_to_cart(client, user_token, db_session):
+async def test_add_to_cart(client, user_token, articolo):
 
     token = user_token
 
     headers = {"Authorization": f"Bearer {token}"}
-
-    result = await db_session.execute(select(User).where(User.id == 1))
-    user = result.scalar_one_or_none()
-
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
 
     payload = {"articolo_id": articolo.id, "quantità": 1}
 
@@ -40,16 +34,11 @@ async def test_view_cart(client, user_token, db_session):
 
 
 @pytest.mark.anyio
-async def test_remove_quantity_from_cart(client, user_token, db_session):
+async def test_remove_quantity_from_cart(client, user_token, db_session, articolo):
 
     token = user_token
 
     headers = {"Authorization": f"Bearer {token}"}
-
-    result = await db_session.execute(select(User).where(User.id == 1))
-    user = result.scalar_one_or_none()
-
-    articolo = await CreateOrderSetup.create_article(seller=user, db=db_session)
 
     payload = {"articolo_id": articolo.id, "quantità": 1}
 

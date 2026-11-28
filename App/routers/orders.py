@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from App.models import OrderResponse, OrderCreate, OrderArt, ArticoliOrdinati
+from App.models import OrderResponse, OrderArt, ArticoliOrdinati
 from App.db import get_session
 from App.crud import OrderRepository, get_current_active_user, ArticoloRepository
 from App.models import User
@@ -10,45 +10,47 @@ router = APIRouter(prefix="/ordini", tags=["Ordini"])
 
 # Crea ordine
 @router.post("", response_model=OrderResponse)
-async def add_order(
-    order: OrderCreate,
+async def create_order_cart(
     db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await OrderRepository.create_order(
-        db=db, ordine=order, current_user=current_user
-    )
+    return await OrderRepository.create_order(db=db, current_user=current_user)
 
 
-# Modifica quantità articolo ordinata
-@router.put("/ordinearticolo/{ordine_id}", response_model=ArticoliOrdinati)
-async def modifica_quantità_articolo_ordinata(
-    ordine_id: int,
-    nuova_quantità: OrderArt,
-    db: AsyncSession = Depends(get_session),
+# Crea ordine singolo articolo
+@router.post("/{item_id}", response_model=OrderResponse)
+async def create_order_single_item(
+    item_id: int,
+    quantita: int | None = None,
     current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_session),
 ):
 
-    return await ArticoloRepository.edit_order(
-        current_user=current_user,
-        nuova_quantità=nuova_quantità,
-        order_id=ordine_id,
-        db=db,
+    return await OrderRepository.create_order_article(
+        db=db, current_user=current_user, articolo_id=item_id, quantita=quantita
     )
 
 
-# Rimuovi un articolo dall'ordine
-@router.delete("/articolo/{ordine_id}/{articolo_id}")
-async def delete_articolo_order(
-    ordine_id: int,
-    articolo_id: int,
-    db: AsyncSession = Depends(get_session),
+# Dettagli ordine
+@router.get("/details/{order_id}", response_model=list[ArticoliOrdinati])
+async def dettagli_ordine(
+    order_id: int,
     current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_session),
+):
+    return await OrderRepository.dettagli_ordine(
+        current_user=current_user, order_id=order_id, db=db
+    )
+
+
+# Lista ordini Utente
+@router.get("/my_orders", response_model=list[OrderResponse])
+async def get_my_orders(
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_session),
 ):
 
-    return await ArticoloRepository.delete_order_articolo(
-        current_user=current_user, order_id=ordine_id, articolo_id=articolo_id, db=db
-    )
+    return await OrderRepository.view_my_orders(current_user=current_user, db=db)
 
 
 # Rimuovi ordine

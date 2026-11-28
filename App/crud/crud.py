@@ -23,7 +23,6 @@ from App.models import (
     Order,
     OrderArt,
     OrderArticolo,
-    OrderCreate,
     TokenData,
     User,
     UserCreate,
@@ -101,7 +100,8 @@ async def login_for_access_token(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-async def check_users_orders(user: User, order_id: int, db: AsyncSession):
+# Check se l'utente è il proprietario dell'ordine in base a order_id -> True/False
+async def check_users_orders(user: User, order_id: int, db: AsyncSession) -> bool:
     result = await db.execute(
         select(Order).filter(Order.id == order_id, Order.user_id == user.id)
     )
@@ -316,130 +316,6 @@ class ArticoloRepository:
         await db.refresh(articolo_exists)
         return articolo_exists
 
-    # Modifica quantità articoli ordinati
-    @staticmethod
-    async def edit_order(
-        current_user: User, nuova_quantità: OrderArt, order_id: int, db: AsyncSession
-    ) -> OrderArticolo:
-
-        if not await check_users_orders(user=current_user, order_id=order_id, db=db):
-            raise HTTPException(
-                status_code=404,
-                detail=f"Ordine con id {order_id} non trovato nei tuoi ordini",
-            )
-
-        result = await db.execute(
-            select(Order)
-            .filter(Order.id == order_id)
-            .options(selectinload(Order.dettagli_articoli))
-        )
-
-        order_exists = result.scalars().one_or_none()
-
-        if not order_exists:
-            raise HTTPException(
-                status_code=404, detail=f"Ordine con id : {order_id} non trovato"
-            )
-
-        # Mappa dettaglio e articolo singolo tramite articolo_id
-        dettagli = order_exists.dettagli_articoli
-        dettagli_mappa = {art.articolo_id: art for art in dettagli}
-        dettaglio = dettagli_mappa.get(nuova_quantità.articolo_id)
-
-        if not dettaglio:
-            raise HTTPException(status_code=404, detail="Articolo non esistente")
-
-        result_art = await db.execute(
-            select(Articolo).filter(Articolo.id == nuova_quantità.articolo_id)
-        )
-        articolo = result_art.scalars().one_or_none()
-
-        if not articolo:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Articolo con id : {nuova_quantità.articolo_id} non trovato nell'ordine",
-            )
-
-        giacenza_reale_disponibile = articolo.quantità + dettaglio.quantità_ordinata
-
-        if giacenza_reale_disponibile < nuova_quantità.quantità:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Quantità selezionata non disponibile in magazzino, giacenza totale disponibile: {giacenza_reale_disponibile}",
-            )
-
-        # Sottrae il costo della quantità dell'articolo precedente dal totale
-        prezzo_articolo_precedente = dettaglio.quantità_ordinata * articolo.prezzo
-        order_exists.total -= prezzo_articolo_precedente
-
-        # Aggiorna giacenze magazzino ripristinando il vecchio e applicando il nuovo
-        articolo.quantità += dettaglio.quantità_ordinata
-        dettaglio.quantità_ordinata = nuova_quantità.quantità
-        articolo.quantità -= nuova_quantità.quantità
-
-        # Ricalcola e aggiunge il costo totale aggiornato
-        order_exists.total += articolo.prezzo * dettaglio.quantità_ordinata
-
-        await db.commit()
-        await db.refresh(dettaglio)
-        return dettaglio
-
-    # Delete articolo in ordine
-    @staticmethod
-    async def delete_order_articolo(
-        current_user: User, order_id: int, articolo_id: int, db: AsyncSession
-    ) -> None:
-
-        if not await check_users_orders(user=current_user, order_id=order_id, db=db):
-            raise HTTPException(
-                status_code=404,
-                detail=f"Ordine con id {order_id} non trovato nei tuoi ordini",
-            )
-
-        result_order = await db.execute(select(Order).filter(Order.id == order_id))
-        order_exists = result_order.scalars().one_or_none()
-
-        if not order_exists:
-            raise HTTPException(
-                status_code=404, detail=f"Ordine con id : {order_id} trovato"
-            )
-
-        result_detail = await db.execute(
-            select(OrderArticolo).where(
-                OrderArticolo.order_id == order_id,
-                OrderArticolo.articolo_id == articolo_id,
-            )
-        )
-        order_articolo = result_detail.scalar_one_or_none()
-
-        if not order_articolo:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Articolo con id : {articolo_id} non trovato nell'ordine",
-            )
-
-        result_art = await db.execute(
-            select(Articolo).filter(Articolo.id == articolo_id)
-        )
-        articolo = result_art.scalar_one_or_none()
-
-        # Calcolo prezzo totale degli articoli rimossi usando l'oggetto articolo recuperato
-        prezzo_articoli = articolo.prezzo * order_articolo.quantità_ordinata
-        order_exists.total -= prezzo_articoli
-
-        # Ripristina la merce nel magazzino
-        articolo.quantità += order_articolo.quantità_ordinata
-
-        # Se l'ordine si svuota completamente o va sotto zero, lo cancelliamo del tutto
-        if order_exists.total <= 0:
-            await db.delete(order_exists)
-            await db.commit()
-            return f"Articolo con id : {articolo_id} eliminato dall'ordine con id : {order_exists.id}. Ordine con id {order_exists.id} eliminato, nessun articolo presente nell'ordine"
-
-        await db.delete(order_articolo)
-        await db.commit()
-        return f"Articolo con id : {articolo_id} eliminato dall'ordine con id : {order_exists.id}, totale ordine = {order_exists.total}"
-
     # Cerca articoli
     @staticmethod
     async def find_article(
@@ -501,71 +377,51 @@ class ArticoloRepository:
 class OrderRepository:
     # Crea Ordine
     @staticmethod
-    async def create_order(
-        db: AsyncSession, ordine: OrderCreate, current_user: User
-    ) -> Order:
+    async def create_order(db: AsyncSession, current_user: User) -> Order:
 
-        result = await db.execute(select(User).filter(User.id == current_user.id))
-        user_exists = result.scalars().one_or_none()
-
-        if not user_exists:
-            raise HTTPException(status_code=404, detail="User inesistente!")
-
-        # Trova tutti gli id in user input (OrderCreate)
-        articoli_ids = [art.articolo_id for art in ordine.articoli]
-
-        # Cerca gli articoli selezionati nel database
-        result_art = await db.execute(
-            select(Articolo).filter(Articolo.id.in_(articoli_ids))
+        result_cart = await db.execute(
+            select(Cart)
+            .options(selectinload(Cart.items).selectinload(CartItem.product))
+            .where(Cart.user_id == current_user.id)
         )
-        articoli_selezionati = result_art.scalars().all()
 
-        # Trasforma gli articoli selezionati in un dizionario, trova l'articolo facilente tramite l'id
-        mappa_articoli_db = {art.id: art for art in articoli_selezionati}
+        cart = result_cart.scalar_one_or_none()
 
-        # Crea l'ordine
-        nuovo_ordine = Order(user_id=current_user.id)
-        db.add(nuovo_ordine)
+        if not cart or len(cart.items) == 0:
+            raise HTTPException(status_code=404, detail=f"Il tuo carrello è vuoto")
+
+        new_order = Order(user_id=current_user.id)
+        db.add(new_order)
         await db.flush()
 
-        totale_ordine: float = 0.0
+        for articolo in cart.items:
+            prodotto = articolo.product
 
-        # Controlla se l'articolo richiesto è esistente e se la giacenza è sufficiente
-        for art_richiesto in ordine.articoli:
-            articolo_db = mappa_articoli_db.get(art_richiesto.articolo_id)
-
-            if not articolo_db:
+            if prodotto.quantità < articolo.quantity:
                 raise HTTPException(
-                    status_code=404,
-                    detail=f"Articolo {art_richiesto.articolo_id} non trovato",
+                    status_code=400, detail=f"Quantità insufficente per {prodotto.name}"
                 )
 
-            if articolo_db.quantità < art_richiesto.quantità:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Giacenza insufficente per {articolo_db.name}. Disponibili : {articolo_db.quantità}",
-                )
+            prodotto.quantità -= articolo.quantity
 
-            # Toglie la quantità dal magazzino
-            articolo_db.quantità -= art_richiesto.quantità
-
-            # Aggiorna il totale dell'ordine
-            totale_ordine += articolo_db.prezzo * art_richiesto.quantità
-
-            # Crea l'ordine
-            dettaglio = OrderArticolo(
-                order_id=nuovo_ordine.id,
-                articolo_id=articolo_db.id,
-                quantità_ordinata=art_richiesto.quantità,
+            order_art = OrderArticolo(
+                order_id=new_order.id,
+                articolo_id=articolo.product.id,
+                articolo_name=prodotto.name,
+                quantità_ordinata=articolo.quantity,
             )
 
-            db.add(dettaglio)
+            db.add(order_art)
 
-        nuovo_ordine.total = totale_ordine
+        for articolo in cart.items:
+            await db.delete(articolo)
+
+        new_order.total = cart.total_amount
 
         await db.commit()
-        await db.refresh(nuovo_ordine)
-        return nuovo_ordine
+        await db.refresh(new_order)
+
+        return new_order
 
     # lista ordini
     @staticmethod
@@ -601,20 +457,62 @@ class OrderRepository:
         await db.commit()
         return f"Ordine con id {order_id} eliminato!"
 
-    # Visualizza tutti gli ordini di un utente
+    # Ordina singolo prodotto
     @staticmethod
-    async def get_user_orders(user_id: int, db: AsyncSession) -> list[Order]:
-        result_user = await db.execute(select(User).filter(User.id == user_id))
-        user_exists = result_user.scalars().one_or_none()
+    async def create_order_article(
+        db: AsyncSession,
+        current_user: User,
+        articolo_id: int,
+        quantita: int | None = None,
+    ) -> OrderArticolo:
 
-        if not user_exists:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Non sei loggato")
+
+        articolo = await db.get(Articolo, articolo_id)
+
+        if not articolo:
+            raise HTTPException(status_code=404, detail="Articolo non esistente")
+
+        quantita_ordinata = quantita if quantita else 1
+
+        if quantita_ordinata > articolo.quantità:
             raise HTTPException(
-                status_code=404, detail=f"User con id : {user_id} non trovato"
+                status_code=400,
+                detail=f"Giacenza disponibile per {articolo.name}: {articolo.quantità}",
             )
 
-        result_orders = await db.execute(select(Order).filter(Order.user_id == user_id))
+        new_order = Order(user_id=current_user.id)
 
-        return list(result_orders.scalars().all())
+        db.add(new_order)
+        await db.flush()
+
+        order_art = OrderArticolo(
+            order_id=new_order.id,
+            articolo_id=articolo.id,
+            articolo_name=articolo.name,
+            quantità_ordinata=quantita_ordinata,
+        )
+
+        articolo.quantità -= quantita_ordinata
+
+        new_order.total += articolo.prezzo * quantita_ordinata
+
+        db.add(order_art)
+
+        await db.commit()
+        await db.refresh(new_order)
+
+        return new_order
+
+    # Visualizza ordini Utente
+    @staticmethod
+    async def view_my_orders(current_user: User, db: AsyncSession) -> list[Order]:
+
+        result = await db.execute(select(Order).where(Order.user_id == current_user.id))
+        orders = result.scalars().all()
+
+        return orders
 
     # Elimina l'intero ordine lato utente
     @staticmethod
@@ -651,6 +549,7 @@ class OrderRepository:
         await db.commit()
         return f"Ordine con id {order_id} eliminato con successo"
 
+    # Dettagli ordine
     @staticmethod
     async def dettagli_ordine(current_user: User, order_id: int, db: AsyncSession):
 

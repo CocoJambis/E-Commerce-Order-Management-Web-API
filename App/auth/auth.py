@@ -51,4 +51,4 @@ def verify_token(token: str) -> TokenData:
         return TokenData(email=email)
 
     except jwt.PyJWTError:
-        raise HTTPException(status_code=404, detail="Credenziali errate!")
+        raise HTTPException(status_code=404, detail="Token Scaduto")

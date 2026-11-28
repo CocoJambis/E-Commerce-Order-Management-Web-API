@@ -1,56 +1,67 @@
 import pytest
 from fastapi import HTTPException
-from Tests.conftest import CreateOrderSetup, Payloads
-from App.models import ArticoloCreate
-from App.crud import ArticoloRepository
+from App.models import ArticoloCreate, UserCreate
+from App.crud import ArticoloRepository, UserRepository
 
 
 @pytest.mark.anyio
 async def test_create_user_seller(db_session):
 
-    seller = await CreateOrderSetup.create_seller(db=db_session)
+    new_seller = UserCreate(
+        first_name="Mario",
+        last_name="Rossi",
+        email="seller@gmail.com",
+        password="12345678",
+    )
+
+    seller = await UserRepository.create_seller(db=db_session, new_user=new_seller)
 
     assert seller is not None
+    assert seller.role == "Seller"
 
 
 @pytest.mark.anyio
-async def test_create_user_seller_existing(db_session):
+async def test_create_user_seller_existing(db_session, seller):
 
-    user = await CreateOrderSetup.create_seller(db=db_session)
+    new_seller = UserCreate(
+        first_name="Mario", last_name="Rossi", email=seller.email, password="12345678"
+    )
 
     with pytest.raises(HTTPException) as exc_info:
-        await CreateOrderSetup.create_seller(db=db_session)
+        await UserRepository.create_seller(
+            db=db_session,
+            new_user=new_seller,
+        )
 
     assert exc_info.value.status_code == 404
-    assert exc_info.value.detail == f"{user.email} già esistente"
+    assert exc_info.value.detail == f"{seller.email} già esistente"
 
 
 @pytest.mark.anyio
-async def test_sell_article(db_session):
+async def test_sell_article_existing(db_session, articolo, seller):
 
-    seller = await CreateOrderSetup.create_seller(db=db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
-
-    assert articolo is not None
-
-
-@pytest.mark.anyio
-async def test_sell_article_existing(db_session):
-
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
+    new_articolo = ArticoloCreate(
+        name=articolo.name,
+        desc="testttt",
+        prezzo=10.0,
+        quantità=1,
+        category="casa",
+    )
 
     with pytest.raises(HTTPException) as exc_info:
-        await CreateOrderSetup.create_article(seller=seller, db=db_session)
+        await ArticoloRepository.create_articolo(
+            current_user=seller,
+            db=db_session,
+            articolo=new_articolo,
+        )
 
     assert exc_info.value.status_code == 404
     assert exc_info.value.detail == f"{articolo.name} già esistente!"
 
 
 @pytest.mark.anyio
-async def test_sell_article_quantita_non_valida(db_session):
+async def test_sell_article_quantita_non_valida(db_session, seller):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
     articolo_create = ArticoloCreate(
         name="testtt", desc="testtt", prezzo=10, quantità=0, category="casa"
     )
@@ -65,9 +76,8 @@ async def test_sell_article_quantita_non_valida(db_session):
 
 
 @pytest.mark.anyio
-async def test_sell_article_prezzo_non_valido(db_session):
+async def test_sell_article_prezzo_non_valido(db_session, seller):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
     articolo_create = ArticoloCreate(
         name="testttt", desc="testttt", prezzo=0, quantità=10, category="casa"
     )
@@ -82,14 +92,14 @@ async def test_sell_article_prezzo_non_valido(db_session):
 
 
 @pytest.mark.anyio
-async def test_lista_articoli_in_vendita(db_session):
+async def test_lista_articoli_in_vendita(db_session, seller, articolo_factory):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
+    articolo1 = await articolo_factory()
+    articolo2 = await articolo_factory()
 
     articoli = await ArticoloRepository.get_articles_selled(
         current_user=seller, db=db_session
     )
 
     assert articoli is not None
-    assert articolo in articoli
+    assert len(articoli) == 2

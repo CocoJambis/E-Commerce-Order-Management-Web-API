@@ -2,121 +2,188 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from main import app
-from sqlalchemy import select
 from App.db import get_session
-from App.models import Base, User, Articolo, Order
-from App.models import UserCreate, ArticoloCreate, OrderCreate, OrderArt
-from App.crud import UserRepository, ArticoloRepository, OrderRepository
+from App.models import Base, User, Articolo, Order, Cart, CartItem, OrderArticolo
+from App.auth import create_access_token
 
 
 DB_TEST = "sqlite+aiosqlite:///:memory:"
 
 
-# Costruttore per Tests
-class CreateOrderSetup:
-    @staticmethod
-    async def create_user(db: AsyncSession) -> User:
-        new_user = UserCreate(
-            first_name="Mario",
-            last_name="Rossi",
-            email="mario.rossi@gmail.com",
-            password="12345678",
-        )
-        user = await UserRepository.create_user(db=db, new_user=new_user)
+# Fabbrica User -> User
+@pytest.fixture
+def user_factory(db_session: AsyncSession):
+    counter = 0
 
+    async def _create_user(**kwargs) -> User:
+        nonlocal counter
+        counter += 1
+
+        defaults = {
+            "first_name": "Mario",
+            "last_name": "Rossi",
+            "email": f"user{counter}@gmail.com",
+            "hashed_pwd": "12345678",
+            "role": "User",
+        }
+
+        defaults.update(kwargs)
+        user = User(**defaults)
+        db_session.add(user)
+        await db_session.commit()
+        await db_session.refresh(user)
         return user
 
-    @staticmethod
-    async def create_user2(db: AsyncSession) -> User:
-        new_user = UserCreate(
-            first_name="Mario",
-            last_name="Rossi",
-            email="mario.rossi2@gmail.com",
-            password="12345678",
-        )
+    return _create_user
 
-        user = await UserRepository.create_user(db=db, new_user=new_user)
 
-        return user
+# Return -> User
+@pytest.fixture
+async def user(user_factory) -> User:
+    return await user_factory()
 
-    @staticmethod
-    async def create_seller(db: AsyncSession) -> User:
 
-        new_seller = UserCreate(
-            first_name="Mario",
-            last_name="Rossi",
-            email="mario.seller@gmail.com",
-            password="12345678",
-        )
+# Return -> Seller
+@pytest.fixture
+async def seller(user_factory) -> User:
+    return await user_factory(email="seller@gmail.com", role="Seller")
 
-        seller = await UserRepository.create_seller(db=db, new_user=new_seller)
 
-        return seller
+# Fabbrica Articolo -> Articolo
+@pytest.fixture
+def articolo_factory(db_session: AsyncSession, seller: User):
+    counter = 0
 
-    @staticmethod
-    async def create_article(seller: User, db: AsyncSession) -> Articolo:
+    async def _create_articolo(**kwargs) -> Articolo:
+        nonlocal counter
+        counter += 1
 
-        new_article = ArticoloCreate(
-            name="Testttt",
-            desc="Testttt",
-            prezzo=10,
-            quantità=20,
-            seller_id=seller.id,
-            category="casa",
-        )
+        defaults = {
+            "name": f"Articolo {counter}",
+            "desc": "Descrizione test",
+            "prezzo": 10.0,
+            "quantità": 20,
+            "seller_id": seller.id,
+            "seller_name": seller.first_name,
+            "category": "casa",
+        }
 
-        articolo = await ArticoloRepository.create_articolo(
-            db=db, articolo=new_article, current_user=seller
-        )
-
+        defaults.update(kwargs)
+        articolo = Articolo(**defaults)
+        db_session.add(articolo)
+        await db_session.commit()
+        await db_session.refresh(articolo)
         return articolo
 
-    @staticmethod
-    async def create_article2(seller: User, db: AsyncSession):
-        new_article = ArticoloCreate(
-            name="Testt2",
-            desc="Testt2",
-            prezzo=10,
-            quantità=20,
-            seller_id=seller.id,
-            category="casa",
+    return _create_articolo
+
+
+# Return -> Articolo
+@pytest.fixture
+async def articolo(articolo_factory) -> Articolo:
+    return await articolo_factory()
+
+
+# Aggiunge un'ordine al database
+@pytest.fixture
+async def order(db_session: AsyncSession, articolo: Articolo, user: User):
+
+    order = Order(user_id=user.id, total=float(articolo.prezzo))
+
+    db_session.add(order)
+    await db_session.commit()
+    await db_session.refresh(order)
+    return order
+
+
+# Fabbrica OrderArticolo -> OrderArticolo
+@pytest.fixture
+def order_articolo_factory(db_session: AsyncSession, order: Order, articolo: Articolo):
+    async def _create_order_articolo(
+        order: Order = order, product: Articolo = articolo, quantità: int = 1
+    ) -> OrderArticolo:
+
+        item = OrderArticolo(
+            order_id=order.id,
+            articolo_id=product.id,
+            articolo_name=product.name,
+            quantità_ordinata=quantità,
         )
 
-        articolo = await ArticoloRepository.create_articolo(
-            db=db, articolo=new_article, current_user=seller
+        db_session.add(item)
+        await db_session.commit()
+        await db_session.refresh(item)
+        return item
+
+    return _create_order_articolo
+
+
+# OrderArticolo -> OrderArticolo
+@pytest.fixture
+async def order_articolo(order_articolo_factory) -> OrderArticolo:
+    return await order_articolo_factory()
+
+
+# Crea carrello
+@pytest.fixture
+async def cart(db_session: AsyncSession, user: User) -> Cart:
+    new_cart = Cart(
+        user_id=user.id,
+        user_email=user.email,
+    )
+    db_session.add(new_cart)
+    await db_session.commit()
+    await db_session.refresh(new_cart)
+    return new_cart
+
+
+# Aggiunge articolo al carrello
+@pytest.fixture
+def cart_item_factory(db_session: AsyncSession, cart: Cart, articolo: Articolo):
+    async def _add_item(product: Articolo = articolo, quantity: int = 1) -> CartItem:
+        item = CartItem(
+            cart_id=cart.id,
+            product_id=product.id,
+            quantity=quantity,
+            prezzo=product.prezzo,
+            name=product.name,
+            seller_name=product.seller_name,
         )
 
-        return articolo
+        db_session.add(item)
+        await db_session.commit()
+        await db_session.refresh(item)
+        return item
 
-    @staticmethod
-    async def create_order(db: AsyncSession, user: User, articolo: Articolo) -> Order:
+    return _add_item
 
-        order_art = OrderArt(articolo_id=articolo.id, quantità=1)
 
-        new_order = OrderCreate(articoli=[order_art])
+# Carrello con articolo -> CartItem
+@pytest.fixture
+async def cart_with_item(cart_item_factory) -> CartItem:
+    return await cart_item_factory()
 
-        order = await OrderRepository.create_order(
-            db=db, ordine=new_order, current_user=user
-        )
 
-        return order
+# Crea token
+@pytest.fixture
+def token_factory():
+    async def _create_token(user: User) -> str:
+        return create_access_token(data={"sub": user.email})
 
-    @staticmethod
-    async def create_order2(
-        db: AsyncSession, user: User, articolo1: Articolo, articolo2: Articolo
-    ) -> Order:
+    return _create_token
 
-        order_art = OrderArt(articolo_id=articolo1.id, quantità=1)
 
-        order_art2 = OrderArt(articolo_id=articolo2.id, quantità=1)
+# User Token
+@pytest.fixture
+async def user_token(user: User, token_factory) -> str:
+    return await token_factory(user)
 
-        new_order = OrderCreate(articoli=[order_art, order_art2])
 
-        order = await OrderRepository.create_order(
-            db=db, ordine=new_order, current_user=user
-        )
-
-        return order
+# Admin Token
+@pytest.fixture
+async def admin_token(user_factory, token_factory) -> str:
+    admin = await user_factory(role="Admin")
+    return await token_factory(admin)
 
 
 # Payloads
@@ -146,44 +213,6 @@ class Payloads:
     async def order_payload() -> dict:
 
         return {"articoli": [{"articolo_id": 1, "quantità": 20}]}
-
-
-# User Token
-@pytest.fixture
-async def user_token(client):
-
-    payload = await Payloads.admin_payload()
-
-    await client.post("/users/register", json=payload)
-
-    response = await client.post(
-        "/users/token", data={"username": payload["email"], "password": "12345678"}
-    )
-
-    return response.json()["access_token"]
-
-
-# Admin Token
-@pytest.fixture
-async def admin_token(client, db_session) -> str:
-
-    payload = await Payloads.admin_payload()
-
-    await client.post("/users/register", json=payload)
-
-    result = await db_session.execute(
-        select(User).where(User.email == payload["email"])
-    )
-    user = result.scalar_one_or_none()
-
-    user.role = "Admin"
-    await db_session.commit()
-
-    response = await client.post(
-        "/users/token", data={"username": payload["email"], "password": "12345678"}
-    )
-
-    return response.json()["access_token"]
 
 
 # Anyio per async

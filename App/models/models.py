@@ -40,6 +40,7 @@ class OrderArticolo(Base):
     articolo_id: Mapped[int] = mapped_column(
         ForeignKey("articoli.id", ondelete="RESTRICT"), nullable=False, primary_key=True
     )
+    articolo_name: Mapped[str] = mapped_column(String, nullable=False)
     quantità_ordinata: Mapped[int] = mapped_column(Integer, nullable=False)
 
     order: Mapped["Order"] = relationship(back_populates="dettagli_articoli")
@@ -141,7 +142,7 @@ class Order(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
-    total: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    total: Mapped[float] = mapped_column(Float, nullable=False, default=0.00)
 
     user: Mapped["User"] = relationship(back_populates="orders")
     dettagli_articoli: Mapped[List["OrderArticolo"]] = relationship(

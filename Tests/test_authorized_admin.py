@@ -1,13 +1,11 @@
 import pytest
-from Tests.conftest import Payloads, CreateOrderSetup
+from Tests.conftest import Payloads
 
 
 @pytest.mark.anyio
-async def test_create_articolo_admin(client, admin_token: str):
+async def test_create_articolo_admin(client, admin_token):
 
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     json = await Payloads.articolo_payload()
 
@@ -17,14 +15,9 @@ async def test_create_articolo_admin(client, admin_token: str):
 
 
 @pytest.mark.anyio
-async def test_modifica_articolo(client, admin_token: str, db_session):
+async def test_modifica_articolo(client, admin_token, articolo):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
-
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     payload = {"prezzo": 20}
 
@@ -35,14 +28,9 @@ async def test_modifica_articolo(client, admin_token: str, db_session):
 
 
 @pytest.mark.anyio
-async def test_aggiungi_giacenza_articolo(client, admin_token: str, db_session):
+async def test_aggiungi_giacenza_articolo(client, admin_token, articolo):
 
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
-
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     payload = {"quantità": 20}
 
@@ -55,16 +43,11 @@ async def test_aggiungi_giacenza_articolo(client, admin_token: str, db_session):
 
 
 @pytest.mark.anyio
-async def test_delete_articolo(client, admin_token, db_session):
-
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
+async def test_delete_articolo(client, admin_token, articolo):
 
     assert articolo.id == 1
 
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     response = await client.delete(f"/admin/articolo/{articolo.id}", headers=headers)
 
@@ -74,9 +57,7 @@ async def test_delete_articolo(client, admin_token, db_session):
 @pytest.mark.anyio
 async def test_users_list(client, admin_token):
 
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     response = await client.get("/admin/users", headers=headers)
 
@@ -86,9 +67,7 @@ async def test_users_list(client, admin_token):
 @pytest.mark.anyio
 async def test_delete_user(client, admin_token):
 
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     response = await client.delete("/admin/user/1", headers=headers)
 
@@ -98,9 +77,7 @@ async def test_delete_user(client, admin_token):
 @pytest.mark.anyio
 async def test_get_all_orders(client, admin_token):
 
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     response = await client.get("/admin/orders", headers=headers)
 
@@ -108,17 +85,9 @@ async def test_get_all_orders(client, admin_token):
 
 
 @pytest.mark.anyio
-async def test_get_articoli_ordinati(client, admin_token, db_session):
+async def test_get_articoli_ordinati(client, admin_token, order):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
-    order = await CreateOrderSetup.create_order(
-        db=db_session, user=seller, articolo=articolo
-    )
-
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     response = await client.get(f"/admin/articoliordinati/{order.id}", headers=headers)
 
@@ -126,17 +95,9 @@ async def test_get_articoli_ordinati(client, admin_token, db_session):
 
 
 @pytest.mark.anyio
-async def test_delete_order(client, admin_token, db_session):
+async def test_delete_order(client, admin_token, order):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
-    order = await CreateOrderSetup.create_order(
-        db=db_session, user=seller, articolo=articolo
-    )
-
-    token = admin_token
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     response = await client.delete(f"/admin/orders/{order.id}", headers=headers)
 

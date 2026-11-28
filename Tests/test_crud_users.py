@@ -5,7 +5,6 @@ from App.crud import (
 from App.models import UserCreate
 import pytest
 from fastapi import HTTPException
-from Tests.conftest import CreateOrderSetup
 
 
 @pytest.mark.anyio

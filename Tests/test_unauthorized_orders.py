@@ -1,5 +1,4 @@
 import pytest
-from Tests.conftest import CreateOrderSetup
 
 
 @pytest.mark.anyio
@@ -13,38 +12,32 @@ async def test_add_order(client):
 
 
 @pytest.mark.anyio
-async def test_modifica_quantità_articolo_ordinata(client, db_session):
+async def test_delete_order(client):
 
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
-    order = await CreateOrderSetup.create_order(
-        db=db_session, user=seller, articolo=articolo
-    )
-
-    payload = {"articolo_id": 1, "quantità": 20}
-
-    response = await client.put(f"/ordini/ordinearticolo/{order.id}", json=payload)
-
-    assert response.status_code == 401, f"Errore {response.text}"
-
-
-@pytest.mark.anyio
-async def test_delete_articolo_from_order(client, db_session):
-
-    seller = await CreateOrderSetup.create_seller(db_session)
-    articolo = await CreateOrderSetup.create_article(seller=seller, db=db_session)
-    order = await CreateOrderSetup.create_order(
-        db=db_session, user=seller, articolo=articolo
-    )
-
-    response = await client.delete(f"/ordini/articolo/{order.id}/{articolo.id}")
+    response = await client.delete("/ordini/delete/1")
 
     assert response.status_code == 401
 
 
 @pytest.mark.anyio
-async def test_delete_order(client):
+async def test_crea_ordine_single_item(client):
 
-    response = await client.delete("/ordini/delete/1")
+    response = await client.post("/ordini/1")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_dettagli_ordine(client):
+
+    response = await client.get("/ordini/details/1")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_get_my_orders(client):
+
+    response = await client.get("/ordini/my_orders")
 
     assert response.status_code == 401

@@ -2,16 +2,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from App.db import get_session
 
-from App.models import UserResponse, UserCreate, Token, OrderResponse, ArticoliOrdinati
+from App.models import UserResponse, UserCreate, Token
 
 from App.crud import (
     UserRepository,
-    get_current_active_user,
     login_for_access_token,
-    OrderRepository,
 )
 from App.auth import OAuth2PasswordRequestForm
-from App.models import User
+
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -29,24 +27,3 @@ async def login(
     db: AsyncSession = Depends(get_session),
 ):
     return await login_for_access_token(form_data=form_data, db=db)
-
-
-# Ordini Utente
-@router.get("/orders", response_model=list[OrderResponse])
-async def lista_orders_user(
-    current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_session),
-):
-    return await OrderRepository.get_user_orders(user_id=current_user.id, db=db)
-
-
-# Dettagli ordine
-@router.get("/orders/details/{order_id}", response_model=list[ArticoliOrdinati])
-async def dettagli_ordine(
-    order_id: int,
-    current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_session),
-):
-    return await OrderRepository.dettagli_ordine(
-        current_user=current_user, order_id=order_id, db=db
-    )

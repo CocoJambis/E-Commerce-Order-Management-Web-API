@@ -84,6 +84,6 @@ async def test_token_access(client):
 
     headers = {"Authorization": f"Bearer {token}"}
 
-    response = await client.get("/users/orders", headers=headers)
+    response_token = await client.get("/ordini/my_orders", headers=headers)
 
-    assert response.status_code == 200
+    assert response_token.status_code == 200
