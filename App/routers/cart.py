@@ -7,7 +7,8 @@ from App.crud import get_current_active_user, CartRepository
 router = APIRouter(prefix="/cart", tags=["Cart"])
 
 
-@router.post("/{user_id}/items", response_model=ArticoloCart)
+# Aggiungi al carrello
+@router.post("/items", response_model=ArticoloCart)
 async def add_to_cart(
     payload: OrderArt,
     current_user: User = Depends(get_current_active_user),
@@ -18,7 +19,8 @@ async def add_to_cart(
     )
 
 
-@router.get("/{user_id}", response_model=CartOut)
+# Carrello utente
+@router.get("/my_cart", response_model=CartOut)
 async def view_cart(
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_session),
@@ -26,6 +28,7 @@ async def view_cart(
     return await CartRepository.view_cart(current_user=current_user, db=db)
 
 
+# Rimuovi quantità dal carrello
 @router.put("/{item_id}", response_model=CartOut)
 async def remove_quantity_from_product(
     item_id: int,

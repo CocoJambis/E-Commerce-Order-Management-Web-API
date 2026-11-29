@@ -1,6 +1,4 @@
 import pytest
-from sqlalchemy import select
-from App.models import User
 
 
 @pytest.mark.anyio

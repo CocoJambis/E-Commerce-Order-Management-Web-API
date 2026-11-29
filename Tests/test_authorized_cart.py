@@ -13,7 +13,7 @@ async def test_add_to_cart(client, user_token, articolo):
 
     payload = {"articolo_id": articolo.id, "quantità": 1}
 
-    response = await client.post("/cart/1/items", json=payload, headers=headers)
+    response = await client.post("/cart/items", json=payload, headers=headers)
 
     assert response.status_code == 200
 
@@ -25,10 +25,7 @@ async def test_view_cart(client, user_token, db_session):
 
     headers = {"Authorization": f"Bearer {token}"}
 
-    result = await db_session.execute(select(User).where(User.id == 1))
-    user = result.scalar_one_or_none()
-
-    response = await client.get(f"/cart/{user.id}", headers=headers)
+    response = await client.get(f"/cart/my_cart", headers=headers)
 
     assert response.status_code == 200
 
@@ -42,7 +39,7 @@ async def test_remove_quantity_from_cart(client, user_token, db_session, articol
 
     payload = {"articolo_id": articolo.id, "quantità": 1}
 
-    response_cart = await client.post("/cart/1/items", json=payload, headers=headers)
+    response_cart = await client.post("/cart/items", json=payload, headers=headers)
 
     assert response_cart.status_code == 200
 

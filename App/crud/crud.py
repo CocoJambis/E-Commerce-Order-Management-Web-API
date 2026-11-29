@@ -593,13 +593,12 @@ class CartRepository:
 
             db.add(carrello)
             await db.flush()
+            riga_carrello = None
 
-        item_result = await db.execute(
-            select(CartItem)
-            .options(selectinload(CartItem.product))
-            .where(CartItem.cart_id == carrello.id, CartItem.product_id == product.id)
-        )
-        riga_carrello = item_result.scalar_one_or_none()
+        else:
+            riga_carrello = next(
+                (item for item in carrello.items if item.product_id == product.id), None
+            )
 
         nuova_quantita = (
             riga_carrello.quantity if riga_carrello else 0

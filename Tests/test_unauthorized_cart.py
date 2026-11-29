@@ -5,7 +5,7 @@ import pytest
 async def test_add_to_cart(client):
     payload = {"articolo_id": 12, "quantità": 2}
 
-    response = await client.post("/cart/1/items", json=payload)
+    response = await client.post("/cart/items", json=payload)
 
     assert response.status_code == 401
 
@@ -13,7 +13,7 @@ async def test_add_to_cart(client):
 @pytest.mark.anyio
 async def test_view_cart(client):
 
-    response = await client.get("/cart/1")
+    response = await client.get("/cart/my_cart")
 
     assert response.status_code == 401
 
