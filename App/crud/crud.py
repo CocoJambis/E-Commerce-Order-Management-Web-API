@@ -691,6 +691,8 @@ class CartRepository:
         if cart_item_remove:
             await db.delete(cart_item)
 
+        cart_item.quantity -= qty_to_remove
+
         await db.commit()
         await db.refresh(cart)
 
