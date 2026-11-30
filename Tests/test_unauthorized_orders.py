@@ -6,7 +6,7 @@ async def test_add_order(client):
 
     payload = {"articoli": [{"articolo_id": 1, "quantità": 20}]}
 
-    response = await client.post("/ordini", json=payload)
+    response = await client.post("/ordini/create", json=payload)
 
     assert response.status_code == 401
 

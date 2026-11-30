@@ -9,7 +9,7 @@ router = APIRouter(prefix="/ordini", tags=["Ordini"])
 
 
 # Crea ordine
-@router.post("", response_model=OrderResponse)
+@router.post("/create", response_model=OrderResponse)
 async def create_order_cart(
     db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_active_user),
