@@ -265,7 +265,7 @@ class ArticoloRepository:
 
         return order_exists.dettagli_articoli
 
-    # Elimina articolo
+    # Elimina articolo Admin
     @staticmethod
     async def delete_articolo(articolo_id: int, db: AsyncSession) -> str:
         result = await db.execute(select(Articolo).filter(Articolo.id == articolo_id))
@@ -280,6 +280,29 @@ class ArticoloRepository:
         await db.delete(articolo_exists)
         await db.commit()
         return f"Articolo con id : {articolo_id} eliminato dal database!"
+
+    # Elimina articolo seller
+    @staticmethod
+    async def delete_articolo_seller(
+        articolo_id: int, current_user: User, db: AsyncSession
+    ) -> str:
+
+        articoli = await ArticoloRepository.get_articles_selled(
+            current_user=current_user, db=db
+        )
+
+        if not articoli:
+            raise HTTPException(
+                status_code=404, detail="Non hai nessun articolo in vendita"
+            )
+
+        articolo_da_eliminare = next(
+            (articolo for articolo in articoli if articolo.id == articolo_id), None
+        )
+
+        await db.delete(articolo_da_eliminare)
+        await db.commit()
+        return f"Articolo con id {articolo_id} eliminato con successo dal database!"
 
     # Modifica prezzo articolo
     @staticmethod

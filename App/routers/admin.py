@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from App.db import get_session
+from App.db import get_session, get_redis, upsert_in_cache, remove_from_cache
 from App.models import (
     ArticoloResponse,
     ArticoloCreate,
@@ -17,6 +17,8 @@ from App.crud import (
     UserRepository,
     OrderRepository,
 )
+import redis.asyncio as redis
+
 
 router = APIRouter(
     prefix="/admin", tags=["Admin"], dependencies=[Depends(get_current_admin_user)]
@@ -43,10 +45,15 @@ async def modifica_prezzo_articolo(
     nuovo_prezzo: ModificaPrezzoArticolo,
     articolo_id: int,
     db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
 ):
-    return await ArticoloRepository.prezzo_articolo(
+    articolo_aggiornato = await ArticoloRepository.prezzo_articolo(
         nuovo_prezzo=nuovo_prezzo, articolo_id=articolo_id, db=db
     )
+
+    articolo_schema = ArticoloResponse.model_validate(articolo_aggiornato)
+    await upsert_in_cache(r, articolo_schema.id, articolo_schema)
+    return articolo_schema
 
 
 # Aggiungi quantità articolo
@@ -55,16 +62,28 @@ async def aggiungi_quantità(
     nuova_quantità: ModificaGiacenzaArticolo,
     articolo_id: int,
     db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
 ):
-    return await ArticoloRepository.modifica_giacenza(
+    articolo_aggiornato = await ArticoloRepository.modifica_giacenza(
         articolo_id=articolo_id, nuova_giacenza=nuova_quantità, db=db
     )
+
+    articolo_schema = ArticoloResponse.model_validate(articolo_aggiornato)
+    await upsert_in_cache(r, articolo_schema.id, articolo_schema)
+    return articolo_schema
 
 
 # Elimina articolo
 @router.delete("/articolo/{articolo_id}")
-async def delete_articolo(articolo_id: int, db: AsyncSession = Depends(get_session)):
-    return await ArticoloRepository.delete_articolo(articolo_id=articolo_id, db=db)
+async def delete_articolo(
+    articolo_id: int,
+    db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
+):
+
+    risultato = await ArticoloRepository.delete_articolo(articolo_id=articolo_id, db=db)
+    await remove_from_cache(r, articolo_id)
+    return risultato
 
 
 # ---------------------USERS--------------------------
