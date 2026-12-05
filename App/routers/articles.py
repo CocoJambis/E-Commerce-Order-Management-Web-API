@@ -25,6 +25,9 @@ async def lista_articoli(
 
     articoli = await ArticoloRepository.all_articoli(db)
 
+    if not articoli:
+        return []
+
     mapping = {
         str(art.id): ArticoloResponse.model_validate(art).model_dump_json()
         for art in articoli

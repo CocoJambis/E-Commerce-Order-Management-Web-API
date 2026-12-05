@@ -29,7 +29,7 @@ async def add_to_cart(
 async def view_cart(
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_session),
-    r: redis.Redis = Depends(get_redis)
+    r: redis.Redis = Depends(get_redis),
 ):
 
     cache_key = f"cart:{current_user.id}"
@@ -58,9 +58,9 @@ async def remove_quantity_from_product(
 
     updated_cart = await CartRepository.remove_item_from_cart(
         db=db,
-        item_id= item_id,
-        current_user= current_user,
-        quantity= quantity,
+        item_id=item_id,
+        current_user=current_user,
+        quantity=quantity,
     )
 
     cart_schema = CartOut.model_validate(updated_cart)
