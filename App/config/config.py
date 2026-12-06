@@ -6,6 +6,7 @@ class Settings(BaseSettings):
 
     # DB
     db_url: str
+    redis_url: str
     # Server
     port: int
     # App
