@@ -1,10 +1,10 @@
 from datetime import timedelta
-
 from fastapi import Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-
+from pydantic import BaseModel
+from typing import TypeVar
 from App.auth import (
     OAuth2PasswordRequestForm,
     create_access_token,
@@ -29,6 +29,10 @@ from App.models import (
     Cart,
     CartItem,
 )
+import redis.asyncio as redis
+import json
+
+T = TypeVar("T", bound=BaseModel)
 
 
 # Get user token
@@ -720,3 +724,78 @@ class CartRepository:
         await db.refresh(cart)
 
         return cart
+
+
+class RedisRepository:
+    # Legge tutti gli elementi di un Hash e li converte nel modello Pydantic scelto
+    @staticmethod
+    async def get_hash_list(r: redis.Redis, key: str, model: type[T]) -> list[T]:
+
+        cached_items = await r.hvals(key)
+        if not cached_items:
+            return None
+        return [model.model_validate_json(item) for item in cached_items]
+
+    # Salva una lista di modelli Pydantic dentro un Hash usando l'attributo `id` come chiave interna
+    @staticmethod
+    async def save_hash_list(
+        r: redis.Redis,
+        key: str,
+        items: list[BaseModel],
+        ttl: int | None = 300,
+    ) -> None:
+        if not items:
+            return None
+
+        mapping = {str(item.id): item.model_dump_json() for item in items}
+        await r.hset(key, mapping=mapping)
+        await r.expire(key, ttl)
+
+    # Legge una lista di modelli Pydantic salvata con setex
+    @staticmethod
+    async def get_list_from_cache(
+        r: redis.Redis, key: str, model: type[T]
+    ) -> list[T] | None:
+
+        cached_data = await r.get(key)
+        if cached_data is None:
+            return None
+        return [model.model_validate_json(item) for item in json.loads(cached_data)]
+
+    # Salva una lista di modelli Pydantic in Redis
+    @staticmethod
+    async def save_list_to_cache(
+        r: redis.Redis,
+        key: str,
+        items: list[BaseModel],
+        ttl: int | None = 300,
+    ) -> None:
+
+        await r.setex(key, ttl, json.dumps([item.model_dump_json() for item in items]))
+
+    # Aggiorna singolo item in cache
+    @staticmethod
+    async def upsert_in_cache(
+        r: redis.Redis,
+        item_id: int | str,
+        item: BaseModel,
+        key: str = "articoli",
+        ttl: int | None = 300,
+    ) -> None:
+
+        if await r.exists(key):
+            await r.hset(key, str(item_id), item.model_dump_json())
+            if ttl is not None:
+                await r.expire(key, ttl)
+
+    # Clear all cache
+    @staticmethod
+    async def clear_cache(r: redis.Redis, key: str = "articoli") -> int:
+        return await r.delete(key)
+
+    # Rimuovi singolo articolo from cache
+    @staticmethod
+    async def remove_from_cache(
+        r: redis.Redis, item_id: int | str, key: str = "articoli"
+    ) -> int:
+        return await r.hdel(key, str(item_id))

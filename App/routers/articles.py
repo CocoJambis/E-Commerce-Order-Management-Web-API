@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from App.db import get_session, get_redis
 from App.models import ArticoloResponse
-from App.crud import ArticoloRepository
+from App.crud import ArticoloRepository, RedisRepository
 import redis.asyncio as redis
 from pydantic import TypeAdapter
 
@@ -17,25 +17,14 @@ async def lista_articoli(
     db: AsyncSession = Depends(get_session), r: redis.Redis = Depends(get_redis)
 ):
 
-    hash_key = "articoli"
-
-    cached_items = await r.hvals(hash_key)
-    if cached_items:
-        return [ArticoloResponse.model_validate_json(item) for item in cached_items]
-
+    cached = await RedisRepository.get_hash_list(r, "articoli", ArticoloResponse)
+    if cached is not None:
+        return cached
     articoli = await ArticoloRepository.all_articoli(db)
+    articoli_schema = [ArticoloResponse.model_validate(item) for item in articoli]
 
-    if not articoli:
-        return []
-
-    mapping = {
-        str(art.id): ArticoloResponse.model_validate(art).model_dump_json()
-        for art in articoli
-    }
-    await r.hset(hash_key, mapping=mapping)
-    await r.expire(hash_key, 300)
-
-    return articoli
+    await RedisRepository.save_hash_list(r, "articoli", articoli_schema)
+    return articoli_schema
 
 
 # Cerca articoli by categoria o nome
@@ -47,30 +36,21 @@ async def find_articolo(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    hash_key = "articoli"
+    articoli = await RedisRepository.get_hash_list(r, "articoli", ArticoloResponse)
 
-    cached_items = await r.hvals(hash_key)
-    if cached_items:
-        articoli = [ArticoloResponse.model_validate_json(item) for item in cached_items]
+    if articoli is None:
+        tutti_articoli = await ArticoloRepository.all_articoli(db)
+        articoli = [ArticoloResponse.model_validate(item) for item in tutti_articoli]
+        await RedisRepository.save_hash_list(r, "articoli", articoli)
 
-        if category:
-            articoli = [
-                a for a in articoli if a.category.lower() == category.strip().lower()
-            ]
+    if category:
+        cat_clean = category.strip().lower()
+        articoli = [
+           a for a in articoli if cat_clean in a.category.lower()
+        ]
 
-        if nome:
-            articoli = [a for a in articoli if nome.strip().lower() in a.name.lower()]
+    if nome:
+        nome_clean = nome.strip().lower()
+        articoli = [a for a in articoli if nome_clean in a.name.lower()]
 
-        return articoli
-
-    tutti_articoli = await ArticoloRepository.all_articoli(db)
-    if not tutti_articoli:
-        return []
-
-    articoli_schema = [ArticoloResponse.model_validate(art) for art in tutti_articoli]
-
-    mapping = {str(art.id): art.model_dump_json() for art in articoli_schema}
-    await r.hset(hash_key, mapping=mapping)
-    await r.expire(hash_key, 300)
-
-    return tutti_articoli
+    return articoli

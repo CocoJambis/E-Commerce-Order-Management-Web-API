@@ -2,10 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from App.models import OrderResponse, ArticoliOrdinati
 from App.db import get_session, get_redis
-from App.crud import OrderRepository, get_current_active_user
+from App.crud import OrderRepository, get_current_active_user, RedisRepository
 from App.models import User
 import redis.asyncio as redis
-import json
 
 router = APIRouter(prefix="/ordini", tags=["Ordini"])
 
@@ -57,12 +56,9 @@ async def dettagli_ordine(
 
     cache_key = f"order:details:{current_user.id}:{order_id}"
 
-    cached_data = await r.get(cache_key)
-    if cached_data:
-        return [
-            ArticoliOrdinati.model_validate_json(item)
-            for item in json.loads(cached_data)
-        ]
+    cached = await RedisRepository.get_list_from_cache(r, cache_key, ArticoliOrdinati)
+    if cached is not None:
+        return cached
 
     dettagli = await OrderRepository.dettagli_ordine(
         current_user=current_user,
@@ -72,9 +68,7 @@ async def dettagli_ordine(
 
     dettagli_schema = [ArticoliOrdinati.model_validate(item) for item in dettagli]
 
-    await r.setex(
-        cache_key, 300, json.dumps([item.model_dump_json() for item in dettagli_schema])
-    )
+    await RedisRepository.save_list_to_cache(r, cache_key, dettagli_schema)
 
     return dettagli_schema
 
@@ -89,19 +83,14 @@ async def get_my_orders(
 
     cache_key = f"orders:{current_user.id}"
 
-    cached_data = await r.get(cache_key)
-    if cached_data:
-        return [
-            OrderResponse.model_validate_json(item) for item in json.loads(cached_data)
-        ]
+    cached = await RedisRepository.get_list_from_cache(r, cache_key, OrderResponse)
+    if cached is not None:
+        return cached
 
     ordini = await OrderRepository.view_my_orders(current_user=current_user, db=db)
     ordini_schema = [OrderResponse.model_validate(item) for item in ordini]
 
-    await r.setex(
-        cache_key, 300, json.dumps([item.model_dump_json() for item in ordini_schema])
-    )
-
+    await RedisRepository.save_list_to_cache(r, cache_key, ordini_schema)
     return ordini_schema
 
 

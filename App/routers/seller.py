@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from App.db import get_session, get_redis, remove_from_cache, upsert_in_cache
+from App.db import get_session, get_redis
 from App.models import (
     ArticoloResponse,
     ArticoloCreate,
@@ -9,7 +9,12 @@ from App.models import (
     UserCreate,
     ModificaPrezzoArticolo,
 )
-from App.crud import get_current_seller_user, ArticoloRepository, UserRepository
+from App.crud import (
+    get_current_seller_user,
+    ArticoloRepository,
+    UserRepository,
+    RedisRepository,
+)
 import redis.asyncio as redis
 
 
@@ -37,7 +42,7 @@ async def sell_article(
     )
     articolo_schema = ArticoloResponse.model_validate(nuovo_articolo)
 
-    await upsert_in_cache(r, articolo_schema.id, articolo_schema)
+    await RedisRepository.upsert_in_cache(r, articolo_schema.id, articolo_schema)
     return articolo_schema
 
 
@@ -49,23 +54,13 @@ async def get_selled_articles(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    hash_key = "articoli"
+    articoli = await RedisRepository.get_hash_list(r, "articoli", ArticoloResponse)
+    if articoli is None:
+        all_items = await ArticoloRepository.all_articoli(db)
+        articoli = [ArticoloResponse.model_validate(item) for item in all_items]
+        await RedisRepository.save_hash_list(r, "articoli", articoli)
 
-    cached_items = await r.hvals(hash_key)
-    if cached_items:
-        articoli = [ArticoloResponse.model_validate_json(item) for item in cached_items]
-        return [a for a in articoli if a.seller_id == current_user.id]
-
-    all_items = await ArticoloRepository.all_articoli(db)
-    if not all_items:
-        return []
-
-    articoli_schema = [ArticoloResponse.model_validate(item) for item in all_items]
-    mapping = {str(art.id): art.model_dump_json() for art in articoli_schema}
-    await r.hset(hash_key, ìmapping=mapping)
-    await r.expire(hash_key, 300)
-
-    return [a for a in articoli_schema if a.seller_id == current_user.id]
+    return [a for a in articoli if a.seller_id == current_user.id]
 
 
 # Modifica prezzo articolo in vendita
@@ -87,7 +82,7 @@ async def change_price(
 
     articolo_schema = ArticoloResponse.model_validate(risultato)
 
-    await upsert_in_cache(r, articolo_schema.id, articolo_schema)
+    await RedisRepository.upsert_in_cache(r, articolo_schema.id, articolo_schema)
     return articolo_schema
 
 
@@ -104,5 +99,5 @@ async def delete_article(
         articolo_id=articolo_id, current_user=current_user, db=db
     )
 
-    await remove_from_cache(r, articolo_id)
+    await RedisRepository.remove_from_cache(r, articolo_id)
     return risultato

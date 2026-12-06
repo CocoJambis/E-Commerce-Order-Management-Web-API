@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from App.db import get_session, get_redis, clear_cache
+from App.db import get_session, get_redis
 from App.models import User, OrderArt, ArticoloCart, CartOut
-from App.crud import get_current_active_user, CartRepository
+from App.crud import get_current_active_user, CartRepository, RedisRepository
 import redis.asyncio as redis
 
 router = APIRouter(prefix="/cart", tags=["Cart"])
@@ -20,7 +20,7 @@ async def add_to_cart(
         payload=payload, current_user=current_user, db=db
     )
 
-    await clear_cache(r, f"cart:{current_user.id}")
+    await RedisRepository.clear_cache(r, f"cart:{current_user.id}")
     return item
 
 

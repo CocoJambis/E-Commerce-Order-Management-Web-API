@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from App.db import get_session, get_redis, upsert_in_cache, remove_from_cache
+from App.db import get_session, get_redis
 from App.models import (
     ArticoloResponse,
     ArticoloCreate,
@@ -16,6 +16,7 @@ from App.crud import (
     ArticoloRepository,
     UserRepository,
     OrderRepository,
+    RedisRepository,
 )
 import redis.asyncio as redis
 
@@ -52,7 +53,7 @@ async def modifica_prezzo_articolo(
     )
 
     articolo_schema = ArticoloResponse.model_validate(articolo_aggiornato)
-    await upsert_in_cache(r, articolo_schema.id, articolo_schema)
+    await RedisRepository.upsert_in_cache(r, articolo_schema.id, articolo_schema)
     return articolo_schema
 
 
@@ -69,7 +70,7 @@ async def aggiungi_quantità(
     )
 
     articolo_schema = ArticoloResponse.model_validate(articolo_aggiornato)
-    await upsert_in_cache(r, articolo_schema.id, articolo_schema)
+    await RedisRepository.upsert_in_cache(r, articolo_schema.id, articolo_schema)
     return articolo_schema
 
 
@@ -82,7 +83,7 @@ async def delete_articolo(
 ):
 
     risultato = await ArticoloRepository.delete_articolo(articolo_id=articolo_id, db=db)
-    await remove_from_cache(r, articolo_id)
+    await RedisRepository.remove_from_cache(r, articolo_id)
     return risultato
 
 
