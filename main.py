@@ -39,4 +39,6 @@ app.include_router(seller.router)
 app.include_router(cart.router)
 
 if __name__ == "__main__":
+    # python -m aiosmtpd -n -l localhost:1025 (Avvio mailpit windows)
+    # celery -A App.celery.celery_app worker --loglevel=info --pool=solo (Avvio celery worker windows)
     uvicorn.run(app, host="0.0.0.0", port=settings.port)

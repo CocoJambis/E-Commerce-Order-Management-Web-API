@@ -123,5 +123,16 @@ async def lista_articoli_ordinati(
 
 # Elimina ordine
 @router.delete("/orders/{order_id}")
-async def delete_order(order_id: int, db: AsyncSession = Depends(get_session)):
-    return await OrderRepository.delete_order_admin(order_id=order_id, db=db)
+async def delete_order(
+    order_id: int,
+    db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
+):
+
+    ordine_eliminato, articoli_id = await OrderRepository.delete_order_admin(
+        order_id=order_id, db=db
+    )
+
+    await RedisRepository.remove_items_from_cache(r, articoli_id)
+
+    return {"message": ordine_eliminato}

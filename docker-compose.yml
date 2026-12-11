@@ -21,6 +21,25 @@ services:
     volumes:
       - redis_data:/data
 
+  celery_worker:
+    build: .
+    container_name: celery_worker
+    command: celery -A App.celery.celery_app worker --loglevel=info
+    volumes:
+      - .:/app
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: mailpit
+    depends_on:
+      - redis
+      - db
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   api:
     build:
       context: .
@@ -34,6 +53,7 @@ services:
       REDIS_URL: redis://redis:6379/0
     depends_on:
       - db
+      - redis
 
 volumes:
   postgres_data:

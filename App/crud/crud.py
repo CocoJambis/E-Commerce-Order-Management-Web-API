@@ -399,7 +399,9 @@ class ArticoloRepository:
 class OrderRepository:
     # Crea Ordine
     @staticmethod
-    async def create_order(db: AsyncSession, current_user: User) -> Order:
+    async def create_order(
+        db: AsyncSession, current_user: User
+    ) -> tuple[Order, list[int]]:
 
         result_cart = await db.execute(
             select(Cart)
@@ -438,12 +440,14 @@ class OrderRepository:
         for articolo in cart.items:
             await db.delete(articolo)
 
+        articoli_id = [item.product_id for item in cart.items]
+
         new_order.total = cart.total_amount
 
         await db.commit()
         await db.refresh(new_order)
 
-        return new_order
+        return new_order, articoli_id
 
     # Lista tutti gli ordini
     @staticmethod
@@ -453,7 +457,9 @@ class OrderRepository:
 
     # Elimina ordine
     @staticmethod
-    async def delete_order_admin(order_id: int, db: AsyncSession) -> str:
+    async def delete_order_admin(
+        order_id: int, db: AsyncSession
+    ) -> tuple[str, list[int]]:
 
         stmt = (
             select(Order)
@@ -478,9 +484,11 @@ class OrderRepository:
             articolo = dettaglio.articolo
             articolo.quantità += dettaglio.quantità_ordinata
 
+        articoli_id = [item.articolo_id for item in dettagli]
+
         await db.delete(order)
         await db.commit()
-        return f"Ordine con id {order_id} eliminato!"
+        return f"Ordine con id {order_id} eliminato!", articoli_id
 
     # Ordina singolo prodotto
     @staticmethod
@@ -489,7 +497,7 @@ class OrderRepository:
         current_user: User,
         articolo_id: int,
         quantita: int | None = None,
-    ) -> OrderArticolo:
+    ) -> Order:
 
         articolo = await db.get(Articolo, articolo_id)
 
@@ -540,7 +548,7 @@ class OrderRepository:
     @staticmethod
     async def delete_order_user(
         current_user: User, order_id: int, db: AsyncSession
-    ) -> str:
+    ) -> tuple[str, list[int]]:
 
         if not await check_users_orders(user=current_user, order_id=order_id, db=db):
             raise HTTPException(
@@ -568,9 +576,11 @@ class OrderRepository:
             articolo = dettaglio.articolo
             articolo.quantità += dettaglio.quantità_ordinata
 
+        articoli_id = [item.articolo_id for item in ordine.dettagli_articoli]
+
         await db.delete(ordine)
         await db.commit()
-        return f"Ordine con id {order_id} eliminato con successo"
+        return f"Ordine con id {order_id} eliminato con successo", articoli_id
 
     # Dettagli ordine
     @staticmethod
@@ -792,6 +802,16 @@ class RedisRepository:
     @staticmethod
     async def clear_cache(r: redis.Redis, key: str = "articoli") -> int:
         return await r.delete(key)
+
+    # Rimuovi più items in cache
+    @staticmethod
+    async def remove_items_from_cache(
+        r: redis.Redis, items_id: list[int | str] | None, key: str = "articoli"
+    ) -> int:
+        if not items_id:
+            return None
+
+        await r.hdel(key, *[str(item) for item in items_id])
 
     # Rimuovi singolo articolo from cache
     @staticmethod

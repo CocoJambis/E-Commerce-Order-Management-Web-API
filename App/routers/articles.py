@@ -45,9 +45,7 @@ async def find_articolo(
 
     if category:
         cat_clean = category.strip().lower()
-        articoli = [
-           a for a in articoli if cat_clean in a.category.lower()
-        ]
+        articoli = [a for a in articoli if cat_clean in a.category.lower()]
 
     if nome:
         nome_clean = nome.strip().lower()

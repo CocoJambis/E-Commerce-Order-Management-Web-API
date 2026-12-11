@@ -4,7 +4,9 @@ from App.models import OrderResponse, ArticoliOrdinati
 from App.db import get_session, get_redis
 from App.crud import OrderRepository, get_current_active_user, RedisRepository
 from App.models import User
+from App.celery import send_order_confirmation_email
 import redis.asyncio as redis
+import asyncio
 
 router = APIRouter(prefix="/ordini", tags=["Ordini"])
 
@@ -17,11 +19,22 @@ async def create_order_cart(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    order = await OrderRepository.create_order(db=db, current_user=current_user)
+    order, articoli_id = await OrderRepository.create_order(
+        db=db, current_user=current_user
+    )
 
     await r.delete(
         f"cart:{current_user.id}",
         f"orders:{current_user.id}",
+    )
+
+    await RedisRepository.remove_items_from_cache(r, articoli_id)
+
+    await asyncio.to_thread(
+        send_order_confirmation_email.delay,
+        user_email=current_user.email,
+        order_id=order.id,
+        total_amount=order.total,
     )
 
     return order
@@ -41,7 +54,16 @@ async def create_order_single_item(
         db=db, current_user=current_user, articolo_id=item_id, quantita=quantita
     )
 
+    await asyncio.to_thread(
+        send_order_confirmation_email.delay,
+        user_email=current_user.email,
+        order_id=order.id,
+        total_amount=order.total,
+    )
+
     await r.delete(f"orders:{current_user.id}")
+    await RedisRepository.remove_from_cache(r, item_id)
+
     return order
 
 
@@ -103,7 +125,7 @@ async def delete_order(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    risultato = await OrderRepository.delete_order_user(
+    risultato, articoli_id = await OrderRepository.delete_order_user(
         current_user=current_user, order_id=ordine_id, db=db
     )
 
@@ -112,4 +134,6 @@ async def delete_order(
         f"order:details:{current_user.id}:{ordine_id}",
     )
 
-    return risultato
+    await RedisRepository.remove_items_from_cache(r, articoli_id)
+
+    return {"message": risultato}
