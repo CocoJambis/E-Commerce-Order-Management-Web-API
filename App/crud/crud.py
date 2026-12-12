@@ -682,6 +682,28 @@ class CartRepository:
 
         return carrello
 
+    # Svuota carrello utente
+    @staticmethod
+    async def empty_cart(current_user: User, db: AsyncSession):
+
+        stmt = (
+            select(Cart)
+            .options(selectinload(Cart.items).selectinload(CartItem.product))
+            .where(Cart.user_id == current_user.id)
+        )
+
+        result = await db.execute(stmt)
+        cart = result.scalar_one_or_none()
+
+        if not cart or not cart.items:
+            raise HTTPException(status_code=404, detail="Il tuo carrello è vuoto")
+
+        for item in cart.items:
+            await db.delete(item)
+
+        await db.commit()
+        return "Il tuo carrello è stato svuotato correttamente"
+
     # Rimuovi quantità articolo dal carrello
     @staticmethod
     async def remove_item_from_cart(

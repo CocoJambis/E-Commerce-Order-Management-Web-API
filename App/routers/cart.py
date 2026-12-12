@@ -46,6 +46,19 @@ async def view_cart(
     return cart_schema
 
 
+# Svuota carrello utente
+@router.put("/empty")
+async def empty_cart(
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
+):
+    
+    result = await CartRepository.empty_cart(current_user, db)
+    await RedisRepository.clear_cache(r, f"cart:{current_user.id}")
+    return result
+
+
 # Rimuovi quantità dal carrello
 @router.put("/{item_id}", response_model=CartOut)
 async def remove_quantity_from_product(
