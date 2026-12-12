@@ -1,6 +1,6 @@
 from datetime import timedelta
 from fastapi import Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
@@ -684,25 +684,27 @@ class CartRepository:
 
     # Svuota carrello utente
     @staticmethod
-    async def empty_cart(current_user: User, db: AsyncSession):
+    async def empty_cart(current_user: User, db: AsyncSession) -> dict[str, str]:
 
-        stmt = (
-            select(Cart)
-            .options(selectinload(Cart.items).selectinload(CartItem.product))
-            .where(Cart.user_id == current_user.id)
+        stmt = select(Cart.id).where(Cart.user_id == current_user.id)
+        result = await db.execute(stmt)
+        cart_id = result.scalar_one_or_none()
+
+        if not cart_id:
+            raise HTTPException(status_code=404, detail="Carrello vuoto")
+
+        delete_stmt = (
+            delete(CartItem).where(CartItem.cart_id == cart_id).returning(CartItem.id)
         )
 
-        result = await db.execute(stmt)
-        cart = result.scalar_one_or_none()
+        delete_result = await db.execute(delete_stmt)
+        deleted_ids = delete_result.scalars().all()
 
-        if not cart or not cart.items:
-            raise HTTPException(status_code=404, detail="Il tuo carrello è vuoto")
-
-        for item in cart.items:
-            await db.delete(item)
+        if not deleted_ids:
+            raise HTTPException(status_code=404, detail="Il tuo carrello è già vuoto")
 
         await db.commit()
-        return "Il tuo carrello è stato svuotato correttamente"
+        return {"message": "Il tuo carrello è stato svuotato completamente"}
 
     # Rimuovi quantità articolo dal carrello
     @staticmethod

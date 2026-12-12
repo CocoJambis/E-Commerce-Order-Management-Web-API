@@ -53,7 +53,7 @@ async def empty_cart(
     db: AsyncSession = Depends(get_session),
     r: redis.Redis = Depends(get_redis),
 ):
-    
+
     result = await CartRepository.empty_cart(current_user, db)
     await RedisRepository.clear_cache(r, f"cart:{current_user.id}")
     return result
