@@ -403,7 +403,7 @@ class OrderRepository:
     # Crea Ordine
     @staticmethod
     async def create_order(
-        db: AsyncSession, current_user: User
+        indirizzo: str, db: AsyncSession, current_user: User
     ) -> tuple[Order, list[int], list[dict]]:
 
         result_cart = await db.execute(
@@ -417,7 +417,7 @@ class OrderRepository:
         if not cart or len(cart.items) == 0:
             raise HTTPException(status_code=404, detail=f"Il tuo carrello è vuoto")
 
-        new_order = Order(user_id=current_user.id)
+        new_order = Order(user_id=current_user.id, indirizzo_spedizione= indirizzo)
         db.add(new_order)
         await db.flush()
 
@@ -507,6 +507,7 @@ class OrderRepository:
     async def create_order_article(
         db: AsyncSession,
         current_user: User,
+        indirizzo: str,
         articolo_id: int,
         quantita: int | None = None,
     ) -> tuple[Order, dict]:
@@ -524,7 +525,7 @@ class OrderRepository:
                 detail=f"Giacenza disponibile per {articolo.name}: {articolo.quantità}",
             )
 
-        new_order = Order(user_id=current_user.id)
+        new_order = Order(user_id=current_user.id, indirizzo_spedizione= indirizzo)
 
         order_item_data: list[dict] = []
 

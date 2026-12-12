@@ -6,7 +6,9 @@ async def test_create_order(client, user_token, cart_with_item):
 
     headers = {"Authorization": f"Bearer {user_token}"}
 
-    response = await client.post("/ordini/create", headers=headers)
+    payload = {"indirizzo" : "indirizzo test, 1"}
+
+    response = await client.post("/ordini/create", headers=headers, params=payload)
 
     assert response.status_code == 200, response.json()
 
@@ -15,8 +17,8 @@ async def test_create_order(client, user_token, cart_with_item):
 async def test_create_order_carrello_vuoto(client, user_token, cart):
 
     headers = {"Authorization": f"Bearer {user_token}"}
-
-    response = await client.post("/ordini/create", headers=headers)
+    payload = {"indirizzo" : "indirizzo test, 1"}
+    response = await client.post("/ordini/create", headers=headers, params= payload)
 
     assert response.status_code == 404
 

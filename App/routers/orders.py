@@ -14,13 +14,14 @@ router = APIRouter(prefix="/ordini", tags=["Ordini"])
 # Crea ordine dal carrello
 @router.post("/create", response_model=OrderResponse)
 async def create_order_cart(
+    indirizzo: str,
     db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_active_user),
     r: redis.Redis = Depends(get_redis),
 ):
 
     order, articoli_id, order_items_data = await OrderRepository.create_order(
-        db=db, current_user=current_user
+        indirizzo=indirizzo, db=db, current_user=current_user
     )
 
     await r.delete(
@@ -44,6 +45,7 @@ async def create_order_cart(
 # Crea ordine singolo articolo
 @router.post("/{item_id}", response_model=OrderResponse)
 async def create_order_single_item(
+    indirizzo: str,
     item_id: int,
     quantita: int | None = None,
     current_user: User = Depends(get_current_active_user),
@@ -52,7 +54,7 @@ async def create_order_single_item(
 ):
 
     order, order_item_data = await OrderRepository.create_order_article(
-        db=db, current_user=current_user, articolo_id=item_id, quantita=quantita
+        db=db, current_user=current_user, articolo_id=item_id, quantita=quantita, indirizzo=indirizzo
     )
 
     await asyncio.to_thread(

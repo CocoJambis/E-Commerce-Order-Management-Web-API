@@ -143,6 +143,7 @@ class Order(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     total: Mapped[float] = mapped_column(Float, nullable=False, default=0.00)
+    indirizzo_spedizione: Mapped[str] = mapped_column(String, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="orders")
     dettagli_articoli: Mapped[List["OrderArticolo"]] = relationship(

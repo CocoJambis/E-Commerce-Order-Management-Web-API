@@ -85,6 +85,7 @@ class OrderResponse(BaseModel):
     id: int
     user_id: int
     total: Decimal
+    indirizzo_spedizione: str
 
     model_config = ConfigDict(from_attributes=True)
 

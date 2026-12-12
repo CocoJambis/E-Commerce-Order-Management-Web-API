@@ -88,7 +88,7 @@ async def articolo(articolo_factory) -> Articolo:
 @pytest.fixture
 async def order(db_session: AsyncSession, articolo: Articolo, user: User):
 
-    order = Order(user_id=user.id, total=float(articolo.prezzo))
+    order = Order(user_id=user.id, total=float(articolo.prezzo), indirizzo_spedizione="test indirizzo, 4")
 
     db_session.add(order)
     await db_session.commit()
