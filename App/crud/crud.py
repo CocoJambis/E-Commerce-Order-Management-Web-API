@@ -401,7 +401,7 @@ class OrderRepository:
     @staticmethod
     async def create_order(
         db: AsyncSession, current_user: User
-    ) -> tuple[Order, list[int]]:
+    ) -> tuple[Order, list[int], list[dict]]:
 
         result_cart = await db.execute(
             select(Cart)
@@ -417,6 +417,9 @@ class OrderRepository:
         new_order = Order(user_id=current_user.id)
         db.add(new_order)
         await db.flush()
+
+        order_items_data: list[dict] = []
+        articoli_id: list[int] = []
 
         for articolo in cart.items:
             prodotto = articolo.product
@@ -437,17 +440,24 @@ class OrderRepository:
 
             db.add(order_art)
 
-        for articolo in cart.items:
-            await db.delete(articolo)
+            articoli_id.append(articolo.product_id)
+            order_items_data.append(
+                {
+                    "name" : articolo.name,
+                    "quantity": articolo.quantity,
+                    "price" : float(articolo.prezzo),
+                }
+            )
 
-        articoli_id = [item.product_id for item in cart.items]
 
         new_order.total = cart.total_amount
+
+        await db.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
 
         await db.commit()
         await db.refresh(new_order)
 
-        return new_order, articoli_id
+        return new_order, articoli_id, order_items_data
 
     # Lista tutti gli ordini
     @staticmethod
@@ -497,7 +507,7 @@ class OrderRepository:
         current_user: User,
         articolo_id: int,
         quantita: int | None = None,
-    ) -> Order:
+    ) -> tuple[Order, dict]:
 
         articolo = await db.get(Articolo, articolo_id)
 
@@ -514,6 +524,8 @@ class OrderRepository:
 
         new_order = Order(user_id=current_user.id)
 
+        order_item_data: list[dict] = []
+
         db.add(new_order)
         await db.flush()
 
@@ -522,6 +534,14 @@ class OrderRepository:
             articolo_id=articolo.id,
             articolo_name=articolo.name,
             quantità_ordinata=quantita_ordinata,
+        )
+
+        order_item_data.append(
+            {
+                "name" : articolo.name,
+                "quantity": order_art.quantità_ordinata,
+                "price" : float(articolo.prezzo),
+            }
         )
 
         articolo.quantità -= quantita_ordinata
@@ -533,7 +553,7 @@ class OrderRepository:
         await db.commit()
         await db.refresh(new_order)
 
-        return new_order
+        return new_order, order_item_data
 
     # Visualizza ordini Utente
     @staticmethod

@@ -19,7 +19,7 @@ async def create_order_cart(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    order, articoli_id = await OrderRepository.create_order(
+    order, articoli_id, order_items_data = await OrderRepository.create_order(
         db=db, current_user=current_user
     )
 
@@ -35,6 +35,7 @@ async def create_order_cart(
         user_email=current_user.email,
         order_id=order.id,
         total_amount=order.total,
+        items= order_items_data,
     )
 
     return order
@@ -50,7 +51,7 @@ async def create_order_single_item(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    order = await OrderRepository.create_order_article(
+    order, order_item_data = await OrderRepository.create_order_article(
         db=db, current_user=current_user, articolo_id=item_id, quantita=quantita
     )
 
@@ -59,6 +60,7 @@ async def create_order_single_item(
         user_email=current_user.email,
         order_id=order.id,
         total_amount=order.total,
+        items= order_item_data,
     )
 
     await r.delete(f"orders:{current_user.id}")

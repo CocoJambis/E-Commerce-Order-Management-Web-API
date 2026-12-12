@@ -9,14 +9,30 @@ from App.celery import celery_app
 logger = logging.getLogger(__name__)
 
 
-async def _send_email_async(user_email: str, order_id: int, total_amount: float):
+async def _send_email_async(
+    user_email: str, 
+    order_id: int, 
+    total_amount: float,
+    items: list[dict],
+    ):
+
+    items_lines = "\n".join(
+        f"- {item['name']} (x{item['quantity']}) : {item["quantity"] * item["price"]:.2f})€"
+        for item in items
+    )
+
+    body = (
+        f"Grazie per il tuo ordine #{order_id}!\n\n"
+        f"Riepilogo articoli:\n"
+        f"{items_lines}\n\n"
+        f"Totale pagato: {total_amount:.2f}"
+    )
+    
     message = EmailMessage()
     message["From"] = "noreply@tuoecommerce.it"
     message["To"] = user_email
     message["Subject"] = f"Conferma ordine {order_id}"
-    message.set_content(
-        f"Grazie per il tuo ordine #{order_id}!\n Totale pagato: {total_amount:.2f}€"
-    )
+    message.set_content(body)
 
     await aiosmtplib.send(
         message,
@@ -32,12 +48,12 @@ async def _send_email_async(user_email: str, order_id: int, total_amount: float)
     max_retries=3,
 )
 def send_order_confirmation_email(
-    self, user_email: str, order_id: int, total_amount: float
+    self, user_email: str, order_id: int, total_amount: float, items: list[dict]
 ) -> dict:
 
     logger.info(f"Invio email asincrona a {user_email} per ordine #{order_id}...")
 
-    async_to_sync(_send_email_async)(user_email, order_id, total_amount)
+    async_to_sync(_send_email_async)(user_email, order_id, total_amount, items)
 
     logger.info(f"Email inviata con successo a {user_email}")
 
