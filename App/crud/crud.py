@@ -417,7 +417,7 @@ class OrderRepository:
         if not cart or len(cart.items) == 0:
             raise HTTPException(status_code=404, detail=f"Il tuo carrello è vuoto")
 
-        new_order = Order(user_id=current_user.id, indirizzo_spedizione= indirizzo)
+        new_order = Order(user_id=current_user.id, indirizzo_spedizione=indirizzo)
         db.add(new_order)
         await db.flush()
 
@@ -525,7 +525,7 @@ class OrderRepository:
                 detail=f"Giacenza disponibile per {articolo.name}: {articolo.quantità}",
             )
 
-        new_order = Order(user_id=current_user.id, indirizzo_spedizione= indirizzo)
+        new_order = Order(user_id=current_user.id, indirizzo_spedizione=indirizzo)
 
         order_item_data: list[dict] = []
 
@@ -711,7 +711,7 @@ class CartRepository:
 
     # Svuota carrello utente
     @staticmethod
-    async def empty_cart(current_user: User, db: AsyncSession) -> dict[str:str]:
+    async def empty_cart(current_user: User, db: AsyncSession) -> dict[str]:
 
         stmt = select(Cart.id).where(Cart.user_id == current_user.id)
         result = await db.execute(stmt)

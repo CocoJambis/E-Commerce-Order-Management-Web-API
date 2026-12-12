@@ -5,7 +5,9 @@ from App.crud import OrderRepository
 
 @pytest.mark.anyio
 async def test_create_order(db_session, user, cart_with_item, articolo):
-    order = await OrderRepository.create_order(db=db_session, current_user=user, indirizzo="indirizzo test, 4")
+    order = await OrderRepository.create_order(
+        db=db_session, current_user=user, indirizzo="indirizzo test, 4"
+    )
 
     assert order is not None
     assert order[0].user_id == user.id
@@ -16,7 +18,9 @@ async def test_create_order(db_session, user, cart_with_item, articolo):
 async def test_create_order_empty_cart(db_session, user):
 
     with pytest.raises(HTTPException) as exc_info:
-        await OrderRepository.create_order(db=db_session, current_user=user, indirizzo="indirizzo test, 4")
+        await OrderRepository.create_order(
+            db=db_session, current_user=user, indirizzo="indirizzo test, 4"
+        )
 
     assert exc_info.value.status_code == 404
     assert exc_info.value.detail == "Il tuo carrello è vuoto"
@@ -31,9 +35,7 @@ async def test_create_order_quantita_non_disponibile(
 
     with pytest.raises(HTTPException) as exc_info:
         await OrderRepository.create_order(
-            db=db_session,
-            current_user=user,
-            indirizzo="indirizzo test, 4"
+            db=db_session, current_user=user, indirizzo="indirizzo test, 4"
         )
 
     assert exc_info.value.status_code == 400
@@ -75,7 +77,11 @@ async def test_delete_order_admin_not_found(db_session):
 async def test_create_order_single_article(db_session, user, articolo):
 
     order, order_item_data = await OrderRepository.create_order_article(
-        db=db_session, current_user=user, articolo_id=articolo.id, quantita=1, indirizzo="indirizzo test, 4"
+        db=db_session,
+        current_user=user,
+        articolo_id=articolo.id,
+        quantita=1,
+        indirizzo="indirizzo test, 4",
     )
 
     assert order is not None
@@ -90,7 +96,7 @@ async def test_create_order_single_article_not_found(db_session, user):
             db=db_session,
             current_user=user,
             articolo_id=1,
-            indirizzo="indirizzo test, 4"
+            indirizzo="indirizzo test, 4",
         )
 
     assert exc_info.value.status_code == 404
@@ -104,7 +110,11 @@ async def test_create_order_single_article_giacenza_non_disponibile(
 
     with pytest.raises(HTTPException) as exc_info:
         await OrderRepository.create_order_article(
-            db=db_session, current_user=user, articolo_id=articolo.id, quantita=200, indirizzo="indirizzo test, 4"
+            db=db_session,
+            current_user=user,
+            articolo_id=articolo.id,
+            quantita=200,
+            indirizzo="indirizzo test, 4",
         )
 
     assert exc_info.value.status_code == 400

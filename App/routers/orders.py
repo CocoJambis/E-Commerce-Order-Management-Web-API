@@ -54,7 +54,11 @@ async def create_order_single_item(
 ):
 
     order, order_item_data = await OrderRepository.create_order_article(
-        db=db, current_user=current_user, articolo_id=item_id, quantita=quantita, indirizzo=indirizzo
+        db=db,
+        current_user=current_user,
+        articolo_id=item_id,
+        quantita=quantita,
+        indirizzo=indirizzo,
     )
 
     await asyncio.to_thread(

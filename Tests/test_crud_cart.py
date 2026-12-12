@@ -149,3 +149,37 @@ async def test_remove_item_from_cart_remove_quantity_maggiore(
 
     assert exc_info.value.status_code == 400
     assert exc_info.value.detail == "Impossibile togliere quantità maggiore"
+
+
+@pytest.mark.anyio
+async def test_empty_cart(db_session, cart_with_item, cart, user):
+
+    svuota_cart = await CartRepository.empty_cart(current_user=user, db=db_session)
+
+    assert svuota_cart == {"message": "Il tuo carrello è stato svuotato completamente"}
+
+
+@pytest.mark.anyio
+async def test_empty_cart_already_empty(db_session, cart, user):
+
+    with pytest.raises(HTTPException) as exc_info:
+        await CartRepository.empty_cart(
+            current_user=user,
+            db=db_session,
+        )
+
+    assert exc_info.value.status_code == 404
+    assert exc_info.value.detail == "Il tuo carrello è già vuoto"
+
+
+@pytest.mark.anyio
+async def test_empty_cart_not_existing(db_session, user):
+
+    with pytest.raises(HTTPException) as exc_info:
+        await CartRepository.empty_cart(
+            current_user=user,
+            db=db_session,
+        )
+
+    assert exc_info.value.status_code == 404
+    assert exc_info.value.detail == "Carrello vuoto"
