@@ -35,7 +35,7 @@ async def create_order_cart(
         user_email=current_user.email,
         order_id=order.id,
         total_amount=order.total,
-        items= order_items_data,
+        items=order_items_data,
     )
 
     return order
@@ -60,7 +60,7 @@ async def create_order_single_item(
         user_email=current_user.email,
         order_id=order.id,
         total_amount=order.total,
-        items= order_item_data,
+        items=order_item_data,
     )
 
     await r.delete(f"orders:{current_user.id}")

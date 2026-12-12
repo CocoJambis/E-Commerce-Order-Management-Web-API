@@ -10,14 +10,14 @@ logger = logging.getLogger(__name__)
 
 
 async def _send_email_async(
-    user_email: str, 
-    order_id: int, 
+    user_email: str,
+    order_id: int,
     total_amount: float,
     items: list[dict],
-    ):
+):
 
     items_lines = "\n".join(
-        f"- {item['name']} (x{item['quantity']}) : {item["quantity"] * item["price"]:.2f})€"
+        f"- {item['name']} (x{item['quantity']}) : {item['quantity'] * item['price']:.2f})€"
         for item in items
     )
 
@@ -27,7 +27,7 @@ async def _send_email_async(
         f"{items_lines}\n\n"
         f"Totale pagato: {total_amount:.2f}"
     )
-    
+
     message = EmailMessage()
     message["From"] = "noreply@tuoecommerce.it"
     message["To"] = user_email

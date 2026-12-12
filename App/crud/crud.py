@@ -229,11 +229,14 @@ class ArticoloRepository:
         db.add(nuovo_articolo)
         await db.commit()
         await db.refresh(nuovo_articolo)
+
         return nuovo_articolo
 
     # Lista articoli in vendita
     @staticmethod
-    async def get_articles_selled(current_user: User, db: AsyncSession):
+    async def get_articles_selled(
+        current_user: User, db: AsyncSession
+    ) -> list[Articolo]:
 
         result = await db.execute(
             select(Articolo).where(Articolo.seller_id == current_user.id)
@@ -443,12 +446,11 @@ class OrderRepository:
             articoli_id.append(articolo.product_id)
             order_items_data.append(
                 {
-                    "name" : articolo.name,
+                    "name": articolo.name,
                     "quantity": articolo.quantity,
-                    "price" : float(articolo.prezzo),
+                    "price": float(articolo.prezzo),
                 }
             )
-
 
         new_order.total = cart.total_amount
 
@@ -538,9 +540,9 @@ class OrderRepository:
 
         order_item_data.append(
             {
-                "name" : articolo.name,
+                "name": articolo.name,
                 "quantity": order_art.quantità_ordinata,
-                "price" : float(articolo.prezzo),
+                "price": float(articolo.prezzo),
             }
         )
 
@@ -591,12 +593,13 @@ class OrderRepository:
         if not ordine:
             raise HTTPException(status_code=404, detail="Ordine non trovato")
 
+        articoli_id: list[int] = []
+
         # Ripristino magazzino per ogni articolo presente nell'ordine
         for dettaglio in ordine.dettagli_articoli:
             articolo = dettaglio.articolo
             articolo.quantità += dettaglio.quantità_ordinata
-
-        articoli_id = [item.articolo_id for item in ordine.dettagli_articoli]
+            articoli_id.append(articolo.id)
 
         await db.delete(ordine)
         await db.commit()
@@ -606,19 +609,20 @@ class OrderRepository:
     @staticmethod
     async def dettagli_ordine(current_user: User, order_id: int, db: AsyncSession):
 
-        result_order = await db.execute(
-            select(Order)
-            .where(Order.id == order_id)
-            .options(selectinload(Order.dettagli_articoli))
-        )
-
-        order_exists = result_order.scalar_one_or_none()
-
         if not await check_users_orders(user=current_user, order_id=order_id, db=db):
             raise HTTPException(
                 status_code=404,
                 detail="ID non presente nei tuoi ordini o non hai nessun ordine attivo.",
             )
+
+        stmt = (
+            select(Order)
+            .where(Order.id == order_id)
+            .options(selectinload(Order.dettagli_articoli))
+        )
+
+        result = await db.execute(stmt)
+        order_exists = result.scalar_one_or_none()
 
         dettagli = order_exists.dettagli_articoli
 
@@ -628,7 +632,9 @@ class OrderRepository:
 class CartRepository:
     # Aggiungi al carrello payload -> OrderArt
     @staticmethod
-    async def add_to_cart(payload: OrderArt, current_user: User, db: AsyncSession):
+    async def add_to_cart(
+        payload: OrderArt, current_user: User, db: AsyncSession
+    ) -> CartItem:
 
         product = await db.get(Articolo, payload.articolo_id)
 
@@ -684,7 +690,7 @@ class CartRepository:
         return riga_carrello
 
     @staticmethod
-    async def view_cart(current_user: User, db: AsyncSession):
+    async def view_cart(current_user: User, db: AsyncSession) -> Cart:
 
         result = await db.execute(
             select(Cart)
@@ -704,7 +710,7 @@ class CartRepository:
 
     # Svuota carrello utente
     @staticmethod
-    async def empty_cart(current_user: User, db: AsyncSession) -> dict[str, str]:
+    async def empty_cart(current_user: User, db: AsyncSession) -> dict[str:str]:
 
         stmt = select(Cart.id).where(Cart.user_id == current_user.id)
         result = await db.execute(stmt)
@@ -730,7 +736,7 @@ class CartRepository:
     @staticmethod
     async def remove_item_from_cart(
         db: AsyncSession, item_id: int, current_user: User, quantity: int | None = None
-    ):
+    ) -> Cart:
 
         cart_result = await db.execute(
             select(Cart)
@@ -764,13 +770,11 @@ class CartRepository:
                 status_code=400, detail="Impossibile togliere quantità maggiore"
             )
 
-        cart_item_remove = False
-
-        if cart_item.quantity - qty_to_remove <= 0:
-            cart_item_remove = True
-
-        if cart_item_remove:
+        if (cart_item.quantity - qty_to_remove) <= 0:
             await db.delete(cart_item)
+
+        else:
+            cart_item.quantity -= qty_to_remove
 
         cart_item.quantity -= qty_to_remove
 
