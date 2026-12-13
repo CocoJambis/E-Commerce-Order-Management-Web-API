@@ -25,10 +25,7 @@ async def test_create_articolo_admin_with_image(client, admin_token):
     files = {"immagine": ("testo_foto.jpg", fake_image, "image.jpg")}
 
     response = await client.post(
-        "/admin/articolo",
-        headers= headers,
-        data = form_data,
-        files=files
+        "/admin/articolo", headers=headers, data=form_data, files=files
     )
 
     assert response.status_code == 200
@@ -36,7 +33,7 @@ async def test_create_articolo_admin_with_image(client, admin_token):
 
 
 @pytest.mark.anyio
-async def test_modifica_articolo(client, admin_token, articolo): 
+async def test_modifica_articolo(client, admin_token, articolo):
 
     headers = {"Authorization": f"Bearer {admin_token}"}
 

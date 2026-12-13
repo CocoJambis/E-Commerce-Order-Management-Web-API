@@ -5,7 +5,7 @@ from fastapi import HTTPException
 
 
 @pytest.mark.anyio
-async def test_create_articolo(db_session, seller):
+async def test_create_articolo_with_image(db_session, seller):
 
     payload = ArticoloCreate(
         name="Tabolo", desc="Test123", prezzo=10.0, quantità=1, category="casa"
@@ -15,7 +15,7 @@ async def test_create_articolo(db_session, seller):
         current_user=seller,
         db=db_session,
         articolo=payload,
-        img_url="/test_images/test.jpg"
+        img_url="/test_images/test.jpg",
     )
 
     assert nuovo_articolo.id is not None
@@ -25,6 +25,27 @@ async def test_create_articolo(db_session, seller):
     assert nuovo_articolo.quantità == payload.quantità
     assert nuovo_articolo.seller_id == seller.id
     assert nuovo_articolo.img_url == "/test_images/test.jpg"
+
+
+@pytest.mark.anyio
+async def test_create_article_without_image(db_session, seller):
+
+    payload = ArticoloCreate(
+        name="Test_no_image",
+        desc="aaaaaaaaa",
+        prezzo=20.0,
+        quantità=20,
+        category="casa",
+    )
+
+    nuovo_articolo = await ArticoloRepository.create_articolo(
+        current_user=seller,
+        db=db_session,
+        articolo=payload,
+    )
+
+    assert nuovo_articolo.id is not None
+    assert nuovo_articolo.img_url is None
 
 
 @pytest.mark.anyio
@@ -43,7 +64,7 @@ async def test_create_articolo_existing(db_session, seller, articolo):
             current_user=seller,
             db=db_session,
             articolo=payload,
-            img_url="test_img/test.jpg"
+            img_url="test_img/test.jpg",
         )
 
     assert exc_info.value.status_code == 404

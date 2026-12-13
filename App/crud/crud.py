@@ -195,7 +195,10 @@ class ArticoloRepository:
     # Crea Articolo
     @staticmethod
     async def create_articolo(
-        current_user: User, db: AsyncSession, articolo: ArticoloCreate, img_url: str
+        current_user: User,
+        db: AsyncSession,
+        articolo: ArticoloCreate,
+        img_url: str | None = None,
     ) -> Articolo:
 
         result = await db.execute(
