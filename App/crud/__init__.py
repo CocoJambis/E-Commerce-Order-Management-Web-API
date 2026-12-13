@@ -4,6 +4,7 @@ from .crud import (
     OrderRepository,
     CartRepository,
     RedisRepository,
+    ImageRepository,
     login_for_access_token,
     get_current_user,
     get_current_active_user,

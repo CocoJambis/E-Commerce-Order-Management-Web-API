@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 import uvicorn
 
@@ -24,11 +26,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+STATIC_DIR = Path("static")
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+
 
 @app.get("/", tags=["Root"])
 async def home():
     return {"message": "Welcome to the E-Commerce API!"}
 
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Routers
 app.include_router(users.router)

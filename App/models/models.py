@@ -133,6 +133,7 @@ class Articolo(Base):
     )
     seller_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     seller_name: Mapped[str] = mapped_column(String, nullable=False)
+    img_url: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
 
     seller: Mapped["User"] = relationship(back_populates="articoli_venduti")
 

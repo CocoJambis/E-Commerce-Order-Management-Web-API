@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pathlib import Path
 
 
 class Settings(BaseSettings):
@@ -14,6 +15,10 @@ class Settings(BaseSettings):
     secret_key: str
     algorithm: str
     token_expires: int
+    # Images
+    base_upload_dir: Path
+    allowed_extensions: set[str]
+    max_file_size: int
 
 
 settings = Settings()

@@ -1,5 +1,6 @@
 from datetime import timedelta
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, File, UploadFile
+from pathlib import Path
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -31,6 +32,7 @@ from App.models import (
 )
 import redis.asyncio as redis
 import json
+import uuid
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -193,7 +195,7 @@ class ArticoloRepository:
     # Crea Articolo
     @staticmethod
     async def create_articolo(
-        current_user: User, db: AsyncSession, articolo: ArticoloCreate
+        current_user: User, db: AsyncSession, articolo: ArticoloCreate, img_url: str
     ) -> Articolo:
 
         result = await db.execute(
@@ -224,6 +226,7 @@ class ArticoloRepository:
             seller_id=current_user.id,
             category=articolo.category,
             seller_name=current_user.first_name,
+            img_url=img_url,
         )
 
         db.add(nuovo_articolo)
@@ -284,8 +287,14 @@ class ArticoloRepository:
                 detail=f"Articolo con id : {articolo_id} non esistente nel database!",
             )
 
+        img_url = articolo_exists.img_url
+
         await db.delete(articolo_exists)
         await db.commit()
+
+        if img_url:
+            await ImageRepository.elimina_immagine(img_url)
+
         return f"Articolo con id : {articolo_id} eliminato dal database!"
 
     # Elimina articolo seller
@@ -306,6 +315,17 @@ class ArticoloRepository:
         articolo_da_eliminare = next(
             (articolo for articolo in articoli if articolo.id == articolo_id), None
         )
+
+        if not articolo_da_eliminare:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Articolo non trovato o non hai i permessi per eliminarlo",
+            )
+
+        img_url = articolo_da_eliminare.img_url
+
+        if img_url:
+            await ImageRepository.elimina_immagine(img_url)
 
         await db.delete(articolo_da_eliminare)
         await db.commit()
@@ -870,3 +890,44 @@ class RedisRepository:
         r: redis.Redis, item_id: int | str, key: str = "articoli"
     ) -> int:
         return await r.hdel(key, str(item_id))
+
+
+class ImageRepository:
+    # Salva immagine nel server
+    @staticmethod
+    async def salva_immagine(file: UploadFile, sottocartella: str = "") -> str:
+
+        if not file.filename:
+            raise HTTPException(status_code=400, detail="Nessun file selezionato")
+
+        estensione = Path(file.filename).suffix.lower()
+        if estensione not in settings.allowed_extensions:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Formato non valido. Formati ammessi: {', '.join(sorted(settings.allowed_extensions))}",
+            )
+
+        contenuto = await file.read()
+        if len(contenuto) > settings.max_file_size:
+            raise HTTPException(
+                status_code=400, detail="L'immagine supera il limite di 5 MB"
+            )
+
+        cartella_destinazione = settings.base_upload_dir / sottocartella
+        cartella_destinazione.mkdir(parents=True, exist_ok=True)
+
+        nome_file = f"{uuid.uuid4()}{estensione}"
+        percorso_completo = cartella_destinazione / nome_file
+        percorso_completo.write_bytes(contenuto)
+
+        return f"/{percorso_completo.as_posix()}"
+
+    # Elimina immagine dal server
+    @staticmethod
+    async def elimina_immagine(img_url: str | None) -> None:
+
+        if not img_url:
+            return None
+
+        percorso = Path(img_url.lstrip("/"))
+        percorso.unlink(missing_ok=True)

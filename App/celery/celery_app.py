@@ -17,5 +17,5 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="Europe/Rome",
     enable_utc=True,
-    result_expires= 3600,
+    result_expires=3600,
 )

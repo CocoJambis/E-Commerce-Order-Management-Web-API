@@ -41,6 +41,7 @@ class ArticoloResponse(BaseModel):
     seller_id: int
     seller_name: str
     category: CategoriaArticolo
+    img_url: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
+from typing import Annotated
 from sqlalchemy.ext.asyncio import AsyncSession
 from App.db import get_session, get_redis
 from App.models import (
@@ -17,6 +18,7 @@ from App.crud import (
     UserRepository,
     OrderRepository,
     RedisRepository,
+    ImageRepository,
 )
 import redis.asyncio as redis
 
@@ -31,13 +33,32 @@ router = APIRouter(
 # Crea articolo
 @router.post("/articolo", response_model=ArticoloResponse)
 async def crea_articolo(
-    articolo: ArticoloCreate,
+    articolo: Annotated[ArticoloCreate, File()],
+    immagine: UploadFile | None = File(None),
     current_user: User = Depends(get_current_admin_user),
     db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
 ):
-    return await ArticoloRepository.create_articolo(
-        current_user=current_user, db=db, articolo=articolo
-    )
+    img_url = None
+    if immagine and immagine.filename:
+        img_url = await ImageRepository.salva_immagine(
+            file=immagine, sottocartella="articoli"
+        )
+
+    try:
+        articolo = await ArticoloRepository.create_articolo(
+            current_user=current_user, db=db, articolo=articolo, img_url=img_url
+        )
+
+        articolo_schema = ArticoloResponse.model_validate(articolo)
+
+        await RedisRepository.upsert_in_cache(r, articolo.id, articolo_schema)
+        return articolo
+
+    except Exception as e:
+        if img_url:
+            await ImageRepository.elimina_immagine(img_url)
+        raise e
 
 
 # Modifica prezzo articolo
