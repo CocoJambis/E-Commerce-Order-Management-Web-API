@@ -117,8 +117,7 @@ async def all_users(
     r: redis.Redis = Depends(get_redis), db: AsyncSession = Depends(get_session)
 ):
 
-    cache_key = "users:all"
-    cached = await RedisRepository.get_list_from_cache(r, cache_key, UserResponse)
+    cached = await RedisRepository.get_hash_list(r, "users", UserResponse)
 
     if cached is not None:
         return cached
@@ -126,16 +125,21 @@ async def all_users(
     users = await UserRepository.user_list(db)
     users_schema = [UserResponse.model_validate(user) for user in users]
 
-    await RedisRepository.save_list_to_cache(r, cache_key, users_schema)
+    await RedisRepository.save_hash_list(r, "users", users_schema)
 
     return users
 
 
 # Elimina utente
 @router.delete("/user/{user_id}")
-async def delete_user(user_id: int, db: AsyncSession = Depends(get_session)):
-    return await UserRepository.delete_user(user_id=user_id, db=db)
+async def delete_user(
+    user_id: int, 
+    db: AsyncSession = Depends(get_session), 
+    r: redis.Redis = Depends(get_redis)):
 
+    result =  await UserRepository.delete_user(user_id=user_id, db=db)
+    await RedisRepository.remove_from_cache(r, user_id, "users")
+    return result
 
 # ---------------------ORDERS--------------------------
 
