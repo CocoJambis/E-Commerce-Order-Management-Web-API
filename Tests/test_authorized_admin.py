@@ -1,5 +1,6 @@
 import pytest
 import io
+import os
 from Tests.conftest import Payloads
 
 
@@ -24,12 +25,22 @@ async def test_create_articolo_admin_with_image(client, admin_token):
     fake_image = io.BytesIO(b"contenuto_fake")
     files = {"immagine": ("testo_foto.jpg", fake_image, "image.jpg")}
 
-    response = await client.post(
-        "/admin/articolo", headers=headers, data=form_data, files=files
-    )
+    img_path = None
 
-    assert response.status_code == 200
-    assert response.json()["img_url"] is not None
+    try:
+        response = await client.post(
+            "/admin/articolo", headers=headers, data=form_data, files=files
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert response.json()["img_url"] is not None
+
+        img_path = data["img_url"].lstrip("/")
+
+    finally:
+        if img_path and os.path.exists(img_path):
+            os.remove(img_path)
 
 
 @pytest.mark.anyio

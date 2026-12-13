@@ -1,5 +1,4 @@
 import pytest
-import io
 from fastapi import HTTPException
 from App.models import ArticoloCreate, UserCreate
 from App.crud import ArticoloRepository, UserRepository
