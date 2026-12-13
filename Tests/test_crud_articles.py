@@ -15,6 +15,7 @@ async def test_create_articolo(db_session, seller):
         current_user=seller,
         db=db_session,
         articolo=payload,
+        img_url="/test_images/test.jpg"
     )
 
     assert nuovo_articolo.id is not None
@@ -23,6 +24,7 @@ async def test_create_articolo(db_session, seller):
     assert nuovo_articolo.prezzo == payload.prezzo
     assert nuovo_articolo.quantità == payload.quantità
     assert nuovo_articolo.seller_id == seller.id
+    assert nuovo_articolo.img_url == "/test_images/test.jpg"
 
 
 @pytest.mark.anyio
@@ -41,6 +43,7 @@ async def test_create_articolo_existing(db_session, seller, articolo):
             current_user=seller,
             db=db_session,
             articolo=payload,
+            img_url="test_img/test.jpg"
         )
 
     assert exc_info.value.status_code == 404

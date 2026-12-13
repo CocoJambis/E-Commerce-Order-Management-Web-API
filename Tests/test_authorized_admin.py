@@ -1,4 +1,5 @@
 import pytest
+import io
 from Tests.conftest import Payloads
 
 
@@ -9,13 +10,33 @@ async def test_create_articolo_admin(client, admin_token):
 
     json = await Payloads.articolo_payload()
 
-    response = await client.post("/admin/articolo", headers=headers, json=json)
+    response = await client.post("/admin/articolo", headers=headers, data=json)
 
     assert response.status_code == 200
 
 
 @pytest.mark.anyio
-async def test_modifica_articolo(client, admin_token, articolo):
+async def test_create_articolo_admin_with_image(client, admin_token):
+
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    form_data = await Payloads.articolo_payload()
+
+    fake_image = io.BytesIO(b"contenuto_fake")
+    files = {"immagine": ("testo_foto.jpg", fake_image, "image.jpg")}
+
+    response = await client.post(
+        "/admin/articolo",
+        headers= headers,
+        data = form_data,
+        files=files
+    )
+
+    assert response.status_code == 200
+    assert response.json()["img_url"] is not None
+
+
+@pytest.mark.anyio
+async def test_modifica_articolo(client, admin_token, articolo): 
 
     headers = {"Authorization": f"Bearer {admin_token}"}
 

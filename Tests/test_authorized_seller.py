@@ -50,7 +50,7 @@ async def test_sell_article(client):
     articolo_payload = await Payloads.articolo_payload()
 
     response_sell = await client.post(
-        "/seller/sell", headers=headers, json=articolo_payload
+        "/seller/sell", headers=headers, data=articolo_payload
     )
 
     assert response_sell.status_code == 200
