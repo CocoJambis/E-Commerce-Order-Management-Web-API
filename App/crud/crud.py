@@ -608,7 +608,9 @@ class OrderRepository:
 
     # Dettagli ordine
     @staticmethod
-    async def dettagli_ordine(current_user: User, order_id: int, db: AsyncSession):
+    async def dettagli_ordine(
+        current_user: User, order_id: int, db: AsyncSession
+    ) -> list[OrderArticolo]:
 
         if not await check_users_orders(user=current_user, order_id=order_id, db=db):
             raise HTTPException(

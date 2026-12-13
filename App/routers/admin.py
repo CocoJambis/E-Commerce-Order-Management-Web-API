@@ -92,8 +92,22 @@ async def delete_articolo(
 
 # Lista tutti gli utenti
 @router.get("/users", response_model=list[UserResponse])
-async def all_users(db: AsyncSession = Depends(get_session)):
-    return await UserRepository.user_list(db=db)
+async def all_users(
+    r: redis.Redis = Depends(get_redis), db: AsyncSession = Depends(get_session)
+):
+
+    cache_key = "users:all"
+    cached = await RedisRepository.get_list_from_cache(r, cache_key, UserResponse)
+
+    if cached is not None:
+        return cached
+
+    users = await UserRepository.user_list(db)
+    users_schema = [UserResponse.model_validate(user) for user in users]
+
+    await RedisRepository.save_list_to_cache(r, cache_key, users_schema)
+
+    return users
 
 
 # Elimina utente
