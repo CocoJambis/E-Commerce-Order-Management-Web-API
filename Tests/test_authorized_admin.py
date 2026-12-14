@@ -13,7 +13,7 @@ async def test_create_articolo_admin(client, admin_token):
 
     response = await client.post("/admin/articolo", headers=headers, data=json)
 
-    assert response.status_code == 200
+    assert response.status_code == 200, response.json()
 
 
 @pytest.mark.anyio
@@ -23,7 +23,7 @@ async def test_create_articolo_admin_with_image(client, admin_token):
     form_data = await Payloads.articolo_payload()
 
     fake_image = io.BytesIO(b"contenuto_fake")
-    files = {"immagine": ("testo_foto.jpg", fake_image, "image.jpg")}
+    files = {"immagine": ("testo_foto.jpg", fake_image, "image/jpeg")}
 
     img_path = None
 
