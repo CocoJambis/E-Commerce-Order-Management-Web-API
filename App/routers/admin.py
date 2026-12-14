@@ -133,13 +133,15 @@ async def all_users(
 # Elimina utente
 @router.delete("/user/{user_id}")
 async def delete_user(
-    user_id: int, 
-    db: AsyncSession = Depends(get_session), 
-    r: redis.Redis = Depends(get_redis)):
+    user_id: int,
+    db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
+):
 
-    result =  await UserRepository.delete_user(user_id=user_id, db=db)
+    result = await UserRepository.delete_user(user_id=user_id, db=db)
     await RedisRepository.remove_from_cache(r, user_id, "users")
     return result
+
 
 # ---------------------ORDERS--------------------------
 

@@ -47,8 +47,12 @@ def verify_token(token: str) -> TokenData:
         )
         email: str = payload.get("sub")
         if email is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenziali errate!")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenziali errate!"
+            )
         return TokenData(email=email)
 
     except jwt.PyJWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token Scaduto")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token Scaduto"
+        )

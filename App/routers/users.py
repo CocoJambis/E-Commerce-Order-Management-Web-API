@@ -18,11 +18,12 @@ router = APIRouter(prefix="/users", tags=["Users"])
 # Registra Utente
 @router.post("/register", response_model=UserResponse)
 async def create_user(
-    new_user: UserCreate, 
-    db: AsyncSession = Depends(get_session), 
-    r: redis.Redis = Depends(get_redis)):
+    new_user: UserCreate,
+    db: AsyncSession = Depends(get_session),
+    r: redis.Redis = Depends(get_redis),
+):
 
-    user =  await UserRepository.create_user(db=db, new_user=new_user)
+    user = await UserRepository.create_user(db=db, new_user=new_user)
 
     user_schema = UserResponse.model_validate(user)
     await RedisRepository.upsert_in_cache(r, user.id, user_schema, "users")
