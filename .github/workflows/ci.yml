@@ -52,6 +52,7 @@ jobs:
           PORT: "5000"
           VERSION: "1.0.0"
           SECRET_KEY: "test_secret_key_for_github_actions_ci"
+          SECRET_KEY_REFRESH: "test_secret_key_refresh_token_for_github_actions"
           ALGORITHM: "HS256"
           TOKEN_EXPIRES: "30"
           BASE_UPLOAD_DIR: "static/images"
