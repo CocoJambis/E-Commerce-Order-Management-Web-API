@@ -29,6 +29,7 @@ from App.models import (
     UserCreate,
     Cart,
     CartItem,
+    TokenPair,
 )
 import redis.asyncio as redis
 import json
@@ -94,7 +95,7 @@ async def get_current_admin_user(
 # Login per Token
 async def login_for_access_token(
     form_data: OAuth2PasswordRequestForm, db: AsyncSession
-) -> TokenData:
+) -> TokenPair:
     result = await db.execute(select(User).filter(User.email == form_data.username))
     user = result.scalars().one_or_none()
 
