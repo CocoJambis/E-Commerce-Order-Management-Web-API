@@ -47,6 +47,14 @@ jobs:
 
       - name: Run Pytest
         env:
-          DATABASE_URL: postgresql+asyncpg://postgres:password@localhost:5432/test_db
-          REDIS_URL: redis://localhost:6379/0
+          DB_URL: postgresql+asyncpg://postgres:password@localhost:5432/test_db
+          REDIS_URL: redis://127.0.0.1:6379/0
+          PORT: "5000"
+          VERSION: "1.0.0"
+          SECRET_KEY: "test_secret_key_for_github_actions_ci"
+          ALGORITHM: "HS256"
+          TOKEN_EXPIRES: "30"
+          BASE_UPLOAD_DIR: "static/images"
+          ALLOWED_EXTENSIONS: '[".png", ".jpg", ".jpeg", ".webp"]'
+          MAX_FILE_SIZE: "5242880"
         run: pytest
