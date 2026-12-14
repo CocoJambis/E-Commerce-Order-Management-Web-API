@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     # App
     version: str
     secret_key: str
+    secret_key_refresh: str
     algorithm: str
     token_expires: int
     # Images

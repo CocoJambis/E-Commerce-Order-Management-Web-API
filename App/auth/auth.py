@@ -22,21 +22,66 @@ def get_pwd_hash(password: str) -> str:
 
 
 # Crea Token
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+def create_access_token(
+    data: dict,
+    token_type: str = "access",
+    expires_delta: Optional[timedelta] = None,
+) -> str:
 
     to_encode = data.copy()
 
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(UTC) + timedelta(minutes=15)
+        expire = datetime.now(UTC) + (
+            timedelta(days=7) if token_type == "refresh" else timedelta(minutes=15)
+        )
 
-    to_encode.update({"exp": expire})
-
-    encoded_jwt = jwt.encode(
-        to_encode, settings.secret_key, algorithm=settings.algorithm
+    key = (
+        settings.secret_key_refresh if token_type == "refresh" else settings.secret_key
     )
-    return encoded_jwt
+
+    to_encode.update({"exp": expire, "type": token_type})
+
+    return jwt.encode(to_encode, key, algorithm=settings.algorithm)
+
+
+# Refresh Token
+def refresh_token(refresh_token: str) -> dict[str, str]:
+    try:
+        payload = jwt.decode(
+            refresh_token, settings.secret_key_refresh, algorithms=[settings.algorithm]
+        )
+
+        if payload.get("type") != "refresh":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token non valido per il refresh",
+            )
+
+        user_email = payload.get("sub")
+        if user_email is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Payload non valido"
+            )
+
+        new_access_token = create_access_token(
+            {"sub": user_email},
+            expires_delta=timedelta(minutes=15),
+            key=settings.secret_key,
+        )
+        return {"access_token": new_access_token, "token_type": "bearer"}
+
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token scaduto, rifare il login",
+        )
+
+    except jwt.PyJWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token non valido"
+        )
 
 
 # Verifica Token
