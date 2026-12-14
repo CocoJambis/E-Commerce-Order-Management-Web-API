@@ -97,7 +97,7 @@ async def test_remove_item_from_cart_empty(db_session, user):
             db=db_session, current_user=user, quantity=1, item_id=1
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 400
     assert exc_info.value.detail == "Il Tuo carrello è vuoto"
 
 
@@ -168,7 +168,7 @@ async def test_empty_cart_already_empty(db_session, cart, user):
             db=db_session,
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 400
     assert exc_info.value.detail == "Il tuo carrello è già vuoto"
 
 

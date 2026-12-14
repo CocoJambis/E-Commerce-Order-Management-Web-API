@@ -45,7 +45,7 @@ async def test_create_user_existing(db_session):
     with pytest.raises(HTTPException) as exc_info:
         await UserRepository.create_user(new_user=new_user2, db=db_session)
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 409
     assert exc_info.value.detail == "mario.rossi@gmail.com già esistente"
 
 

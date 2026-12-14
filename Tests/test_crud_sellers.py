@@ -49,7 +49,7 @@ async def test_create_user_seller_existing(db_session, seller):
             new_user=new_seller,
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 409
     assert exc_info.value.detail == f"{seller.email} già esistente"
 
 
@@ -72,7 +72,7 @@ async def test_sell_article_existing(db_session, articolo, seller):
             img_url="test_img/test.jpg",
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 409
     assert exc_info.value.detail == f"{articolo.name} già esistente!"
 
 
@@ -91,7 +91,7 @@ async def test_sell_article_quantita_non_valida(db_session, seller):
             img_url="test_img/test.jpg",
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 400
     assert exc_info.value.detail == f"Quantità : {articolo_create.quantità} non valida"
 
 
@@ -110,7 +110,7 @@ async def test_sell_article_prezzo_non_valido(db_session, seller):
             img_url="test_img/test.jpg",
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 400
     assert exc_info.value.detail == f"Prezzo: {articolo_create.prezzo} non valido"
 
 

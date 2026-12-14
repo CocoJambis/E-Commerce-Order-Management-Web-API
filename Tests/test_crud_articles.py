@@ -67,7 +67,7 @@ async def test_create_articolo_existing(db_session, seller, articolo):
             img_url="test_img/test.jpg",
         )
 
-    assert exc_info.value.status_code == 404
+    assert exc_info.value.status_code == 409
     assert exc_info.value.detail == f"{articolo.name} già esistente!"
 
 

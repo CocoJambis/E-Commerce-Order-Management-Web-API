@@ -61,7 +61,7 @@ async def test_login_wrong_password(client):
 
     response = await client.post("/users/token", data=login_payload)
 
-    assert response.status_code == 404
+    assert response.status_code == 401
     assert response.json()["detail"] == "Username o password errati!"
 
 

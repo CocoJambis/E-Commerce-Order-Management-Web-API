@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, UTC
 from App.config import settings
 from typing import Optional
 from App.models import TokenData
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 pwd_context = PasswordHash.recommended()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="users/token")
@@ -47,8 +47,8 @@ def verify_token(token: str) -> TokenData:
         )
         email: str = payload.get("sub")
         if email is None:
-            raise HTTPException(status_code=404, detail="Credenziali errate!")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenziali errate!")
         return TokenData(email=email)
 
     except jwt.PyJWTError:
-        raise HTTPException(status_code=404, detail="Token Scaduto")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token Scaduto")

@@ -1,5 +1,5 @@
 from datetime import timedelta
-from fastapi import Depends, HTTPException, File, UploadFile
+from fastapi import Depends, HTTPException, UploadFile, status
 from pathlib import Path
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -48,7 +48,7 @@ async def get_current_user(
 
     if not user:
         raise HTTPException(
-            status_code=404, detail=f"Utente {user.email} non esistente"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Utente {user.email} non esistente"
         )
     return user
 
@@ -58,7 +58,7 @@ async def get_current_active_user(
     current_user: User = Depends(get_current_user),
 ) -> User:
     if not current_user.is_active:
-        raise HTTPException(status_code=404, detail="User inattivo")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User inattivo")
     return current_user
 
 
@@ -68,7 +68,7 @@ async def get_current_seller_user(
 ) -> User:
     if current_user.role not in ["Seller", "Admin"]:
         raise HTTPException(
-            status_code=401, detail="Non hai i permessi per accedere a questa pagina"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Non hai i permessi per accedere a questa pagina"
         )
 
     return current_user
@@ -80,7 +80,7 @@ async def get_current_admin_user(
 ) -> User:
     if current_user.role != "Admin":
         raise HTTPException(
-            status_code=404, detail="Non hai i permessi per accedere a questa pagina"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Non hai i permessi per accedere a questa pagina"
         )
 
     return current_user
@@ -94,10 +94,10 @@ async def login_for_access_token(
     user = result.scalars().one_or_none()
 
     if not user or not verify_pwd(form_data.password, user.hashed_pwd):
-        raise HTTPException(status_code=404, detail="Username o password errati!")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Username o password errati!")
 
     if not user.is_active:
-        raise HTTPException(status_code=404, detail="User Inattivo")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User Inattivo")
 
     access_token_expires = timedelta(minutes=settings.token_expires)
     access_token = create_access_token(
@@ -125,7 +125,7 @@ class UserRepository:
 
         if user_exists:
             raise HTTPException(
-                status_code=404, detail=f"{new_user.email} già esistente"
+                status_code=status.HTTP_409_CONFLICT, detail=f"{new_user.email} già esistente"
             )
 
         hashed_password = get_pwd_hash(new_user.password)
@@ -150,7 +150,7 @@ class UserRepository:
 
         if user_exists:
             raise HTTPException(
-                status_code=404, detail=f"{new_user.email} già esistente"
+                status_code=status.HTTP_409_CONFLICT, detail=f"{new_user.email} già esistente"
             )
 
         hashed_password = get_pwd_hash(new_user.password)
@@ -182,7 +182,7 @@ class UserRepository:
 
         if not user_exists:
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"User con id : {user_id} non esistente nel database!",
             )
 
@@ -208,17 +208,17 @@ class ArticoloRepository:
 
         if articolo_exists:
             raise HTTPException(
-                status_code=404, detail=f"{articolo.name} già esistente!"
+                status_code=status.HTTP_409_CONFLICT, detail=f"{articolo.name} già esistente!"
             )
 
         if articolo.quantità <= 0:
             raise HTTPException(
-                status_code=404, detail=f"Quantità : {articolo.quantità} non valida"
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"Quantità : {articolo.quantità} non valida"
             )
 
         if articolo.prezzo <= 0:
             raise HTTPException(
-                status_code=404, detail=f"Prezzo: {articolo.prezzo} non valido"
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"Prezzo: {articolo.prezzo} non valido"
             )
 
         nuovo_articolo = Articolo(
@@ -273,7 +273,7 @@ class ArticoloRepository:
 
         if not order_exists:
             raise HTTPException(
-                status_code=404, detail=f"Ordine con id : {order_id} inesistente!"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Ordine con id : {order_id} inesistente!"
             )
 
         return order_exists.dettagli_articoli
@@ -286,7 +286,7 @@ class ArticoloRepository:
 
         if not articolo_exists:
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Articolo con id : {articolo_id} non esistente nel database!",
             )
 
@@ -312,7 +312,7 @@ class ArticoloRepository:
 
         if not articoli:
             raise HTTPException(
-                status_code=404, detail="Non hai nessun articolo in vendita"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Non hai nessun articolo in vendita"
             )
 
         articolo_da_eliminare = next(
@@ -321,7 +321,7 @@ class ArticoloRepository:
 
         if not articolo_da_eliminare:
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Articolo non trovato o non hai i permessi per eliminarlo",
             )
 
@@ -344,7 +344,7 @@ class ArticoloRepository:
 
         if not articolo_exists:
             raise HTTPException(
-                status_code=404, detail=f"Articolo con id : {articolo_id} non trovato"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Articolo con id : {articolo_id} non trovato"
             )
 
         articolo_exists.prezzo = nuovo_prezzo.prezzo
@@ -363,7 +363,7 @@ class ArticoloRepository:
 
         if not articolo_exists:
             raise HTTPException(
-                status_code=404, detail=f"Articolo con id : {articolo_id} non trovato"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Articolo con id : {articolo_id} non trovato"
             )
 
         articolo_exists.quantità += nuova_giacenza.quantità
@@ -407,14 +407,14 @@ class ArticoloRepository:
 
         if not articolo:
             raise HTTPException(
-                status_code=404, detail="Non hai nessun articolo in vendita"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Non hai nessun articolo in vendita"
             )
 
         if nuovo_prezzo.prezzo <= 0:
-            raise HTTPException(status_code=400, detail="Prezzo inserito non valido")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Prezzo inserito non valido")
 
         if nuovo_prezzo.prezzo == articolo.prezzo:
-            raise HTTPException(status_code=404, detail="Prezzo inserito non valido")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Prezzo inserito non valido")
 
         articolo.prezzo = nuovo_prezzo.prezzo
 
@@ -438,7 +438,7 @@ class OrderRepository:
         cart = result_cart.scalar_one_or_none()
 
         if not cart or len(cart.items) == 0:
-            raise HTTPException(status_code=404, detail=f"Il tuo carrello è vuoto")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Il tuo carrello è vuoto")
 
         new_order = Order(user_id=current_user.id, indirizzo_spedizione=indirizzo)
         db.add(new_order)
@@ -452,7 +452,7 @@ class OrderRepository:
 
             if prodotto.quantità < articolo.quantity:
                 raise HTTPException(
-                    status_code=400, detail=f"Quantità insufficente per {prodotto.name}"
+                    status_code=status.HTTP_400_BAD_REQUEST, detail=f"Quantità insufficente per {prodotto.name}"
                 )
 
             prodotto.quantità -= articolo.quantity
@@ -510,7 +510,7 @@ class OrderRepository:
 
         if not order:
             raise HTTPException(
-                status_code=404, detail=f"Ordine con id : {order_id} non trovato"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Ordine con id : {order_id} non trovato"
             )
 
         dettagli = order.dettagli_articoli
@@ -538,13 +538,13 @@ class OrderRepository:
         articolo = await db.get(Articolo, articolo_id)
 
         if not articolo:
-            raise HTTPException(status_code=404, detail="Articolo non esistente")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Articolo non esistente")
 
         quantita_ordinata = quantita if quantita else 1
 
         if quantita_ordinata > articolo.quantità:
             raise HTTPException(
-                status_code=400,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Giacenza disponibile per {articolo.name}: {articolo.quantità}",
             )
 
@@ -598,7 +598,7 @@ class OrderRepository:
 
         if not await check_users_orders(user=current_user, order_id=order_id, db=db):
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail="ID non presente nei tuoi ordini o non hai nessun ordine attivo.",
             )
 
@@ -615,7 +615,7 @@ class OrderRepository:
         ordine = result.scalars().one_or_none()
 
         if not ordine:
-            raise HTTPException(status_code=404, detail="Ordine non trovato")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ordine non trovato")
 
         articoli_id: list[int] = []
 
@@ -637,7 +637,7 @@ class OrderRepository:
 
         if not await check_users_orders(user=current_user, order_id=order_id, db=db):
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail="ID non presente nei tuoi ordini o non hai nessun ordine attivo.",
             )
 
@@ -665,7 +665,7 @@ class CartRepository:
         product = await db.get(Articolo, payload.articolo_id)
 
         if not product:
-            raise HTTPException(status_code=404, detail="Prodotto non trovato")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prodotto non trovato")
 
         result = await db.execute(
             select(Cart)
@@ -692,7 +692,7 @@ class CartRepository:
 
         if nuova_quantita > product.quantità:
             raise HTTPException(
-                status_code=400,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Disponibilità insufficente. Massimo ordinabile: {product.quantità}",
             )
 
@@ -743,7 +743,7 @@ class CartRepository:
         cart_id = result.scalar_one_or_none()
 
         if not cart_id:
-            raise HTTPException(status_code=404, detail="Carrello vuoto")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Carrello vuoto")
 
         delete_stmt = (
             delete(CartItem).where(CartItem.cart_id == cart_id).returning(CartItem.id)
@@ -753,7 +753,7 @@ class CartRepository:
         deleted_ids = delete_result.scalars().all()
 
         if not deleted_ids:
-            raise HTTPException(status_code=404, detail="Il tuo carrello è già vuoto")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Il tuo carrello è già vuoto")
 
         await db.commit()
         return {"message": "Il tuo carrello è stato svuotato completamente"}
@@ -772,7 +772,7 @@ class CartRepository:
         cart = cart_result.scalar_one_or_none()
 
         if not cart or not cart.items:
-            raise HTTPException(status_code=404, detail="Il Tuo carrello è vuoto")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Il Tuo carrello è vuoto")
 
         cart_item = next(
             (item for item in cart.items if item.product_id == item_id), None
@@ -780,7 +780,7 @@ class CartRepository:
 
         if not cart_item:
             raise HTTPException(
-                status_code=404, detail="Articolo selezionato non presente nel carrello"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Articolo selezionato non presente nel carrello"
             )
 
         qty_to_remove = quantity if quantity is not None else 1
@@ -793,7 +793,7 @@ class CartRepository:
 
         if qty_to_remove > cart_item.quantity:
             raise HTTPException(
-                status_code=400, detail="Impossibile togliere quantità maggiore"
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Impossibile togliere quantità maggiore"
             )
 
         if (cart_item.quantity - qty_to_remove) <= 0:
@@ -901,19 +901,19 @@ class ImageRepository:
     async def salva_immagine(file: UploadFile, sottocartella: str = "") -> str:
 
         if not file.filename:
-            raise HTTPException(status_code=400, detail="Nessun file selezionato")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nessun file selezionato")
 
         estensione = Path(file.filename).suffix.lower()
         if estensione not in settings.allowed_extensions:
             raise HTTPException(
-                status_code=400,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Formato non valido. Formati ammessi: {', '.join(sorted(settings.allowed_extensions))}",
             )
 
         contenuto = await file.read()
         if len(contenuto) > settings.max_file_size:
             raise HTTPException(
-                status_code=400, detail="L'immagine supera il limite di 5 MB"
+                status_code=status.HTTP_400_BAD_REQUEST, detail="L'immagine supera il limite di 5 MB"
             )
 
         cartella_destinazione = settings.base_upload_dir / sottocartella
