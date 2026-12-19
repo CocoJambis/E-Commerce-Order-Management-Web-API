@@ -183,6 +183,12 @@ async def user_token(user: User, token_factory) -> str:
     return await token_factory(user)
 
 
+# Seller Token
+@pytest.fixture
+async def seller_token(seller, token_factory):
+    return await token_factory(seller)
+
+
 # Admin Token
 @pytest.fixture
 async def admin_token(user_factory, token_factory) -> str:
@@ -217,6 +223,17 @@ class Payloads:
     async def order_payload() -> dict:
 
         return {"articoli": [{"articolo_id": 1, "quantità": 20}]}
+
+    @staticmethod
+    async def seller_payload() -> dict:
+
+        return {
+            "first_name": "mario",
+            "last_name": "rossi",
+            "email": "mario.rossi@gmail.com",
+            "password": "12345678",
+            "role": "Seller",
+        }
 
 
 # Anyio per async

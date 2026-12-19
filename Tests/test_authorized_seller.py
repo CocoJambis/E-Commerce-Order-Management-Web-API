@@ -3,37 +3,10 @@ from httpx import AsyncClient
 from Tests.conftest import Payloads
 
 
-class Seller:
-    @staticmethod
-    async def seller_payload():
-
-        return {
-            "first_name": "mario",
-            "last_name": "rossi",
-            "email": "mario.rossi@gmail.com",
-            "password": "12345678",
-        }
-
-    @staticmethod
-    async def create_user_seller(client: AsyncClient) -> str:
-
-        payload = await Seller.seller_payload()
-
-        await client.post("/seller/register/seller", json=payload)
-
-        login_payload = {"username": "mario.rossi@gmail.com", "password": "12345678"}
-
-        response = await client.post("/users/token", data=login_payload)
-
-        token = response.json()["access_token"]
-
-        return token
-
-
 @pytest.mark.anyio
 async def test_register_seller(client):
 
-    payload = await Seller.seller_payload()
+    payload = await Payloads.seller_payload()
 
     response = await client.post("/seller/register/seller", json=payload)
 
@@ -41,11 +14,9 @@ async def test_register_seller(client):
 
 
 @pytest.mark.anyio
-async def test_sell_article(client):
+async def test_sell_article(client, seller_token):
 
-    token = await Seller.create_user_seller(client)
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {seller_token}"}
 
     articolo_payload = await Payloads.articolo_payload()
 
@@ -57,12 +28,38 @@ async def test_sell_article(client):
 
 
 @pytest.mark.anyio
-async def test_get_articles(client):
+async def test_get_articles(client, seller_token):
 
-    token = await Seller.create_user_seller(client)
-
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {seller_token}"}
 
     response = await client.get("/seller/articles", headers=headers)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_change_price_article(client, seller_token, articolo):
+
+    headers = {"Authorization": f"Bearer {seller_token}"}
+
+    payload = {
+        "prezzo": 20.0,
+    }
+
+    response = await client.put(
+        f"/seller/articles/price/{articolo.id}", json=payload, headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["prezzo"] == 20.0
+    assert response.json()["seller_id"] == 1
+
+
+@pytest.mark.anyio
+async def test_delete_selled_article(client, seller_token, articolo):
+
+    headers = {"Authorization": f"Bearer {seller_token}"}
+
+    response = await client.delete(f"/seller/articles/{articolo.id}", headers=headers)
 
     assert response.status_code == 200

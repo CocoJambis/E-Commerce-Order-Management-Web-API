@@ -31,6 +31,16 @@ async def test_view_cart(client, user_token, db_session):
 
 
 @pytest.mark.anyio
+async def test_empty_cart(client, user_token, cart_with_item):
+
+    headers = {"Authorization": f"Bearer {user_token}"}
+
+    response = await client.put("/cart/empty", headers=headers)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.anyio
 async def test_remove_quantity_from_cart(client, user_token, db_session, articolo):
 
     token = user_token
