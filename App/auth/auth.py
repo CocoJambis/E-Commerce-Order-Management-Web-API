@@ -12,17 +12,17 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="users/token")
 
 
 # Verifica password
-def verify_pwd(plain_pwd: str, hashed_pwd: str) -> bool:
+async def verify_pwd(plain_pwd: str, hashed_pwd: str) -> bool:
     return pwd_context.verify(plain_pwd, hashed_pwd)
 
 
 # Hash password
-def get_pwd_hash(password: str) -> str:
+async def get_pwd_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 
 # Crea Token
-def create_access_token(
+async def create_access_token(
     data: dict,
     token_type: str = "access",
     expires_delta: Optional[timedelta] = None,
@@ -47,7 +47,7 @@ def create_access_token(
 
 
 # Refresh Token
-def refresh_token(refresh_token: str) -> dict[str, str]:
+async def refresh_token(refresh_token: str) -> dict[str, str]:
     try:
         payload = jwt.decode(
             refresh_token, settings.secret_key_refresh, algorithms=[settings.algorithm]
@@ -65,10 +65,9 @@ def refresh_token(refresh_token: str) -> dict[str, str]:
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Payload non valido"
             )
 
-        new_access_token = create_access_token(
+        new_access_token = await create_access_token(
             {"sub": user_email},
             expires_delta=timedelta(minutes=15),
-            key=settings.secret_key,
         )
         return {"access_token": new_access_token, "token_type": "bearer"}
 

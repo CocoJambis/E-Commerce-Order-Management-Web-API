@@ -99,7 +99,7 @@ async def login_for_access_token(
     result = await db.execute(select(User).filter(User.email == form_data.username))
     user = result.scalars().one_or_none()
 
-    if not user or not verify_pwd(form_data.password, user.hashed_pwd):
+    if not user or not await verify_pwd(form_data.password, user.hashed_pwd):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Username o password errati!",
@@ -111,10 +111,10 @@ async def login_for_access_token(
         )
 
     access_token_expires = timedelta(minutes=settings.token_expires)
-    access_token = create_access_token(
+    access_token = await create_access_token(
         data={"sub": user.email}, expires_delta=access_token_expires
     )
-    refresh_token = create_access_token(
+    refresh_token = await create_access_token(
         data={"sub": user.email},
         token_type="refresh",
         expires_delta=timedelta(days=7),
@@ -149,7 +149,7 @@ class UserRepository:
                 detail=f"{new_user.email} già esistente",
             )
 
-        hashed_password = get_pwd_hash(new_user.password)
+        hashed_password = await get_pwd_hash(new_user.password)
 
         user = User(
             first_name=new_user.first_name,
@@ -175,7 +175,7 @@ class UserRepository:
                 detail=f"{new_user.email} già esistente",
             )
 
-        hashed_password = get_pwd_hash(new_user.password)
+        hashed_password = await get_pwd_hash(new_user.password)
 
         user = User(
             first_name=new_user.first_name,

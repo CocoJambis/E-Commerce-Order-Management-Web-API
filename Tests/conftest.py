@@ -172,7 +172,7 @@ async def cart_with_item(cart_item_factory) -> CartItem:
 @pytest.fixture
 def token_factory():
     async def _create_token(user: User) -> str:
-        return create_access_token(data={"sub": user.email})
+        return await create_access_token(data={"sub": user.email})
 
     return _create_token
 
