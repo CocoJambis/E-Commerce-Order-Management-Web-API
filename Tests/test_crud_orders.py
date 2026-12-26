@@ -51,13 +51,13 @@ async def test_all_orders(db_session, order):
 
 
 @pytest.mark.anyio
-async def test_delete_order_admin(db_session, order):
+async def test_delete_order_admin(db_session, order, user):
 
-    response, articoli_id = await OrderRepository.delete_order_admin(
+    response = await OrderRepository.delete_order_admin(
         order_id=order.id, db=db_session
     )
 
-    assert response == f"Ordine con id {order.id} eliminato!"
+    assert response == (f"Ordine con id {order.id} eliminato!", order.user_id)
 
 
 @pytest.mark.anyio
@@ -138,7 +138,7 @@ async def test_view_my_orders(db_session, user, order):
 @pytest.mark.anyio
 async def test_delete_order_user(db_session, user, order):
 
-    order_deleted_response, articoli_id = await OrderRepository.delete_order_user(
+    order_deleted_response = await OrderRepository.delete_order_user(
         current_user=user,
         order_id=order.id,
         db=db_session,
