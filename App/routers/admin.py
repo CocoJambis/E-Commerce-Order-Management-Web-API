@@ -139,7 +139,7 @@ async def delete_user(
 ):
 
     result = await UserRepository.delete_user(user_id=user_id, db=db)
-    await RedisRepository.remove_from_cache(r, user_id, "users")
+    await r.delete("users")
     return result
 
 
@@ -170,10 +170,10 @@ async def delete_order(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    ordine_eliminato, articoli_id = await OrderRepository.delete_order_admin(
+    ordine_eliminato, user_id = await OrderRepository.delete_order_admin(
         order_id=order_id, db=db
     )
 
-    await RedisRepository.remove_items_from_cache(r, articoli_id)
+    await r.delete(f"orders:{user_id}", "articoli")
 
     return {"message": ordine_eliminato}

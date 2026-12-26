@@ -135,6 +135,34 @@ async def check_users_orders(user: User, order_id: int, db: AsyncSession) -> boo
     return order is not None
 
 
+# Reset giacenze articoli ordinati
+async def reset_giacenze(order_id: int, db: AsyncSession) -> None:
+
+    stmt = (
+        select(Order)
+        .options(
+            selectinload(Order.dettagli_articoli).selectinload(OrderArticolo.articolo)
+        )
+        .where(Order.id == order_id)
+    )
+    result = await db.execute(stmt)
+    order = result.scalar_one_or_none()
+
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Ordine con id {order_id} non trovato",
+        )
+
+    dettagli_articolo = [item for item in order.dettagli_articoli]
+
+    for dettaglio in dettagli_articolo:
+        articolo = dettaglio.articolo
+        articolo.quantità += dettaglio.quantità_ordinata
+
+    await db.commit()
+
+
 class UserRepository:
     # Crea Utente
     @staticmethod
@@ -463,7 +491,7 @@ class OrderRepository:
     @staticmethod
     async def create_order(
         indirizzo: str, db: AsyncSession, current_user: User
-    ) -> tuple[Order, list[int], list[dict]]:
+    ) -> tuple[Order, list[dict]]:
 
         result_cart = await db.execute(
             select(Cart)
@@ -521,7 +549,7 @@ class OrderRepository:
         await db.commit()
         await db.refresh(new_order)
 
-        return new_order, articoli_id, order_items_data
+        return new_order, order_items_data
 
     # Lista tutti gli ordini
     @staticmethod
@@ -531,9 +559,7 @@ class OrderRepository:
 
     # Elimina ordine
     @staticmethod
-    async def delete_order_admin(
-        order_id: int, db: AsyncSession
-    ) -> tuple[str, list[int]]:
+    async def delete_order_admin(order_id: int, db: AsyncSession) -> tuple[str, int]:
 
         stmt = (
             select(Order)
@@ -553,17 +579,14 @@ class OrderRepository:
                 detail=f"Ordine con id : {order_id} non trovato",
             )
 
-        dettagli = order.dettagli_articoli
+        # Ripristino magazzino
+        await reset_giacenze(order_id, db)
 
-        for dettaglio in dettagli:
-            articolo = dettaglio.articolo
-            articolo.quantità += dettaglio.quantità_ordinata
-
-        articoli_id = [item.articolo_id for item in dettagli]
+        user_id = order.user_id
 
         await db.delete(order)
         await db.commit()
-        return f"Ordine con id {order_id} eliminato!", articoli_id
+        return f"Ordine con id {order_id} eliminato!", user_id
 
     # Ordina singolo prodotto
     @staticmethod
@@ -613,13 +636,13 @@ class OrderRepository:
         )
 
         articolo.quantità -= quantita_ordinata
-
         new_order.total += articolo.prezzo * quantita_ordinata
 
         db.add(order_art)
 
         await db.commit()
         await db.refresh(new_order)
+        await db.refresh(articolo)
 
         return new_order, order_item_data
 
@@ -636,7 +659,7 @@ class OrderRepository:
     @staticmethod
     async def delete_order_user(
         current_user: User, order_id: int, db: AsyncSession
-    ) -> tuple[str, list[int]]:
+    ) -> tuple[str]:
 
         if not await check_users_orders(user=current_user, order_id=order_id, db=db):
             raise HTTPException(
@@ -661,17 +684,12 @@ class OrderRepository:
                 status_code=status.HTTP_404_NOT_FOUND, detail="Ordine non trovato"
             )
 
-        articoli_id: list[int] = []
-
         # Ripristino magazzino per ogni articolo presente nell'ordine
-        for dettaglio in ordine.dettagli_articoli:
-            articolo = dettaglio.articolo
-            articolo.quantità += dettaglio.quantità_ordinata
-            articoli_id.append(articolo.id)
+        await reset_giacenze(order_id, db)
 
         await db.delete(ordine)
         await db.commit()
-        return f"Ordine con id {order_id} eliminato con successo", articoli_id
+        return f"Ordine con id {order_id} eliminato con successo"
 
     # Dettagli ordine
     @staticmethod

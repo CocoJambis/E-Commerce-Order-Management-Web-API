@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from App.models import OrderResponse, ArticoliOrdinati
+from App.models import OrderResponse, ArticoliOrdinati, ArticoloResponse
 from App.db import get_session, get_redis
 from App.crud import OrderRepository, get_current_active_user, RedisRepository
 from App.models import User
@@ -20,16 +20,15 @@ async def create_order_cart(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    order, articoli_id, order_items_data = await OrderRepository.create_order(
+    order, order_items_data = await OrderRepository.create_order(
         indirizzo=indirizzo, db=db, current_user=current_user
     )
 
     await r.delete(
         f"cart:{current_user.id}",
         f"orders:{current_user.id}",
+        "articoli",
     )
-
-    await RedisRepository.remove_items_from_cache(r, articoli_id)
 
     await asyncio.to_thread(
         send_order_confirmation_email.delay,
@@ -69,8 +68,7 @@ async def create_order_single_item(
         items=order_item_data,
     )
 
-    await r.delete(f"orders:{current_user.id}")
-    await RedisRepository.remove_from_cache(r, item_id)
+    await r.delete(f"orders:{current_user.id}", "articoli")
 
     return order
 
@@ -133,15 +131,14 @@ async def delete_order(
     r: redis.Redis = Depends(get_redis),
 ):
 
-    risultato, articoli_id = await OrderRepository.delete_order_user(
+    risultato = await OrderRepository.delete_order_user(
         current_user=current_user, order_id=ordine_id, db=db
     )
 
     await r.delete(
         f"orders:{current_user.id}",
         f"order:details:{current_user.id}:{ordine_id}",
+        "articoli",
     )
-
-    await RedisRepository.remove_items_from_cache(r, articoli_id)
 
     return {"message": risultato}
